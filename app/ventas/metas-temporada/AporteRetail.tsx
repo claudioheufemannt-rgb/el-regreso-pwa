@@ -177,10 +177,6 @@ export function ResumenConRetail({
         <Lock size={12} /> Sólo gerencia · los vendedores no lo ven
       </p>
 
-      <div>
-        <ResumenSemana prefijo="Equipo + Retail · " fila={fila} suma={conRetail} hoy={hoy} />
-      </div>
-
       <div className="rounded-[14px] border border-[var(--cc-line)] bg-[var(--cc-card-2)] p-4 md:p-5">
         <p className="mb-3 flex flex-wrap items-baseline gap-x-2 text-[var(--cc-ink)]">
           <span className="inline-flex items-center gap-2 text-[17px] font-bold tracking-[-0.01em]">
@@ -222,6 +218,11 @@ export function ResumenConRetail({
             ]}
           />
         )}
+      </div>
+
+      {/* Equipo + Retail va al final (Claudio, 2026-12-11): primero lo que suma el Retail, después el total. */}
+      <div>
+        <ResumenSemana prefijo="Equipo + Retail · " fila={fila} suma={conRetail} hoy={hoy} />
       </div>
     </div>
   )
