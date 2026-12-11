@@ -43,7 +43,14 @@ function periodoMedido(v: VendedorPlan, actual: FilaMeta | null, hoy: string) {
   return actual.tipo === 'periodo' ? actual : periodoDeSemana(v.periodos, actual, hoy)
 }
 
-type Orden = 'semana' | 'acumulado'
+type Orden = 'zona' | 'semana' | 'acumulado'
+
+/** Orden fijo del ranking (Claudio, 2026-12-11): RM, Los Ríos, Araucanía, Los Lagos. */
+const ORDEN_ZONA = ['Metropolitana', 'Los Ríos', 'Araucanía', 'Los Lagos', 'Retail']
+const posZona = (vendedor: string) => {
+  const i = ORDEN_ZONA.indexOf(nombreCorto(vendedor))
+  return i === -1 ? ORDEN_ZONA.length : i
+}
 
 export default function VistaEquipo({
   vendedores, retail, hoy, corte, onElegir,
@@ -76,15 +83,17 @@ export default function VistaEquipo({
     [vendedores, escala, semana, hoy],
   )
 
-  const [orden, setOrden] = useState<Orden>('semana')
+  const [orden, setOrden] = useState<Orden>('zona')
   const [desc, setDesc] = useState(true)
   const ordenado = useMemo(() => {
+    if (orden === 'zona') return [...ranking].sort((a, b) => posZona(a.vendedor) - posZona(b.vendedor))
     const valor = (r: FilaRanking) =>
       orden === 'semana' ? r.actual?.pctNeto ?? -1 : r.acumPeriodo ? pct(r.acumPeriodo.realNeto, r.acumPeriodo.metaNeto) : -1
     return [...ranking].sort((a, b) => (desc ? valor(b) - valor(a) : valor(a) - valor(b)))
   }, [ranking, orden, desc])
 
   const cambiarOrden = (o: Orden) => {
+    if (o === 'zona') { setOrden('zona'); return }
     if (o === orden) setDesc(!desc)
     else { setOrden(o); setDesc(true) }
   }
@@ -110,6 +119,7 @@ export default function VistaEquipo({
         <Titulo
           extra={
             <div className="flex flex-wrap items-center gap-1">
+              <BotonOrden activo={orden === 'zona'} desc={desc} sinFlecha onClick={() => cambiarOrden('zona')}>Zona</BotonOrden>
               <BotonOrden activo={orden === 'semana'} desc={desc} onClick={() => cambiarOrden('semana')}>{escala === 'periodo' ? '% mes' : '% semana'}</BotonOrden>
               <BotonOrden activo={orden === 'acumulado'} desc={desc} onClick={() => cambiarOrden('acumulado')}>% acumulado</BotonOrden>
               <button
@@ -156,7 +166,7 @@ export default function VistaEquipo({
   )
 }
 
-function BotonOrden({ activo, desc, onClick, children }: { activo: boolean; desc: boolean; onClick: () => void; children: React.ReactNode }) {
+function BotonOrden({ activo, desc, sinFlecha, onClick, children }: { activo: boolean; desc: boolean; sinFlecha?: boolean; onClick: () => void; children: React.ReactNode }) {
   const Flecha = desc ? ArrowDown : ArrowUp
   return (
     <button
@@ -170,7 +180,7 @@ function BotonOrden({ activo, desc, onClick, children }: { activo: boolean; desc
       }}
     >
       {children}
-      {activo && <Flecha size={12} />}
+      {activo && !sinFlecha && <Flecha size={12} />}
     </button>
   )
 }
