@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { ChevronDown, RefreshCw, Sparkles, Truck } from 'lucide-react'
+import { ChevronDown, MapPin, RefreshCw, Sparkles, Truck } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { type FilaMeta, clp, litros, entero, fechaCorta } from './tipos'
 
@@ -34,6 +34,10 @@ interface ClienteDetalle {
   cajasCerveza: number
   barriles: number
   productos: ProductoCliente[]
+  /** Localidad del pedido más reciente (ERP); si no viene, la de la ficha del cliente. */
+  ciudad: string | null
+  /** Dirección de entrega de la ficha del cliente; si no hay, la fiscal. */
+  direccion: string | null
 }
 
 type FilaRpc = Record<string, unknown>
@@ -112,6 +116,8 @@ export function ClientesDelCorte({
           cajasKombucha: Number(r.cajas_kombucha) || 0,
           cajasCerveza: Number(r.cajas_cerveza) || 0,
           barriles: Number(r.barriles) || 0,
+          ciudad: typeof r.ciudad === 'string' && r.ciudad.trim() ? nombrePropio(r.ciudad.trim()) : null,
+          direccion: typeof r.direccion === 'string' && r.direccion.trim() ? r.direccion.trim().replace(/\s{2,}/g, ' ') : null,
           productos: (Array.isArray(r.productos) ? (r.productos as FilaRpc[]) : []).map(p => ({
             producto: String(p.producto ?? 'Sin producto'),
             envase: p.envase == null ? null : String(p.envase),
@@ -222,6 +228,16 @@ function FilaCliente({ d, abierto, onToggle }: { d: ClienteDetalle; abierto: boo
             {d.ultimaFecha && ` · ${fechaCorta(d.ultimaFecha)}`}
             {d.ultimaFecha && d.ultimaHora && ` ${d.ultimaHora}`}
           </span>
+          {(d.ciudad || d.direccion) && (
+            <span className="flex min-w-0 items-center gap-1 text-[12px] font-medium text-[var(--cc-ink-2)]">
+              <MapPin size={11} className="shrink-0 text-[var(--cc-gold)]" />
+              <span className="truncate">
+                {d.ciudad && <strong className="font-bold text-[var(--cc-ink)]">{d.ciudad}</strong>}
+                {d.ciudad && d.direccion && ' · '}
+                {d.direccion}
+              </span>
+            </span>
+          )}
         </span>
         <span className="flex shrink-0 flex-col items-end">
           <span className="text-[14px] font-bold tabular-nums text-[var(--cc-ink)]">{clp(d.neto)}</span>
@@ -234,8 +250,42 @@ function FilaCliente({ d, abierto, onToggle }: { d: ClienteDetalle; abierto: boo
         </span>
         <ChevronDown size={16} className={`shrink-0 text-[var(--cc-ink-2)] transition-transform duration-200 ${abierto ? 'rotate-180' : ''}`} />
       </button>
-      {abierto && <ProductosCliente productos={d.productos} />}
+      {abierto && (
+        <>
+          {d.direccion && <DireccionCliente ciudad={d.ciudad} direccion={d.direccion} />}
+          <ProductosCliente productos={d.productos} />
+        </>
+      )}
     </li>
+  )
+}
+
+/** "puerto montt" → "Puerto Montt"; "SANTIAGO DE CHILE" → "Santiago de Chile". */
+function nombrePropio(texto: string): string {
+  const menores = new Set(['de', 'del', 'la', 'las', 'los', 'y'])
+  return texto.toLocaleLowerCase('es-CL').split(/\s+/).map((p, i) =>
+    i > 0 && menores.has(p) ? p : p.charAt(0).toLocaleUpperCase('es-CL') + p.slice(1),
+  ).join(' ')
+}
+
+/** Dirección completa (en la fila se corta) con atajo a Google Maps. */
+function DireccionCliente({ ciudad, direccion }: { ciudad: string | null; direccion: string }) {
+  const consulta = encodeURIComponent([direccion, ciudad, 'Chile'].filter(Boolean).join(', '))
+  return (
+    <div className="mx-3 mb-2 flex items-start gap-2 text-[13px] font-medium text-[var(--cc-ink-2)]">
+      <MapPin size={14} className="mt-[2px] shrink-0 text-[var(--cc-gold)]" />
+      <span className="min-w-0 flex-1 break-words">
+        {direccion}{ciudad && <>, <strong className="font-bold text-[var(--cc-ink)]">{ciudad}</strong></>}
+      </span>
+      <a
+        href={`https://www.google.com/maps/search/?api=1&query=${consulta}`}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="inline-flex min-h-[32px] shrink-0 items-center font-bold text-[var(--m-oro-texto)] hover:underline"
+      >
+        Ver mapa
+      </a>
+    </div>
   )
 }
 
