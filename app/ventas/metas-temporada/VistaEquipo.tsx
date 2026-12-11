@@ -15,7 +15,7 @@ import {
 } from './ui'
 import { etiquetaVendedor, nombreCorto } from '@/lib/types'
 import DetalleClientes, { nombreEnFrase } from './DetalleClientes'
-import AporteRetail from './AporteRetail'
+import AporteRetail, { ResumenConRetail } from './AporteRetail'
 
 export interface VendedorPlan {
   userId: string
@@ -113,6 +113,15 @@ export default function VistaEquipo({
         <SelectorSemana opciones={opciones} actual={enCurso?.semana ?? null} corte={corte} />
         {/* Nivel del equipo: mismos cortes (<50 / 50–80 / ≥80) sobre la suma de lo elegido. */}
         {semanaRef && <ResumenSemana prefijo="Equipo · " fila={semanaRef} suma={semanaEquipo} hoy={hoy} />}
+        {/* Mismo resumen con el Retail sumado y, debajo, lo que pone el Retail (sólo gerencia). */}
+        {semanaRef && retail.length > 0 && (
+          <ResumenConRetail
+            fila={semanaRef}
+            equipo={semanaEquipo}
+            rt={retail.find(r => r.tipo === escala && r.n === semana) ?? null}
+            hoy={hoy}
+          />
+        )}
       </section>
 
       <section className="border-t border-[var(--cc-line)] pb-5 pt-5">

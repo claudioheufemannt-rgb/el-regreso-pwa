@@ -81,12 +81,12 @@ function armarVendedores(): VendedorPlan[] {
 }
 
 const RETAIL: RetailCorte[] = [
-  { tipo: 'semana', n: 4, fechaInicio: '2026-10-19', fechaFin: '2026-10-23', neto: 1_200_000, netoPorEntregar: 0, litros: 340.2 },
-  { tipo: 'semana', n: 5, fechaInicio: '2026-10-26', fechaFin: '2026-11-01', neto: 467_896, netoPorEntregar: 0, litros: 135.9 },
-  { tipo: 'semana', n: 6, fechaInicio: '2026-11-02', fechaFin: '2026-11-08', neto: 5_560_659, netoPorEntregar: 0, litros: 1619.8 },
-  { tipo: 'semana', n: 7, fechaInicio: '2026-11-09', fechaFin: '2026-11-15', neto: 0, netoPorEntregar: 0, litros: 0 },
-  { tipo: 'periodo', n: 1, fechaInicio: '2026-09-24', fechaFin: '2026-10-23', neto: 9_800_000, netoPorEntregar: 0, litros: 2900 },
-  { tipo: 'periodo', n: 2, fechaInicio: '2026-10-24', fechaFin: '2026-11-23', neto: 6_028_555, netoPorEntregar: 0, litros: 1755.7 },
+  { tipo: 'semana', n: 4, fechaInicio: '2026-10-19', fechaFin: '2026-10-23', neto: 1_200_000, netoPorEntregar: 0, litros: 340.2, clientesNuevos: 0 },
+  { tipo: 'semana', n: 5, fechaInicio: '2026-10-26', fechaFin: '2026-11-01', neto: 467_896, netoPorEntregar: 0, litros: 135.9, clientesNuevos: 0 },
+  { tipo: 'semana', n: 6, fechaInicio: '2026-11-02', fechaFin: '2026-11-08', neto: 5_560_659, netoPorEntregar: 0, litros: 1619.8, clientesNuevos: 1 },
+  { tipo: 'semana', n: 7, fechaInicio: '2026-11-09', fechaFin: '2026-11-15', neto: 0, netoPorEntregar: 0, litros: 0, clientesNuevos: 0 },
+  { tipo: 'periodo', n: 1, fechaInicio: '2026-09-24', fechaFin: '2026-10-23', neto: 9_800_000, netoPorEntregar: 0, litros: 2900, clientesNuevos: 0 },
+  { tipo: 'periodo', n: 2, fechaInicio: '2026-10-24', fechaFin: '2026-11-23', neto: 6_028_555, netoPorEntregar: 0, litros: 1755.7, clientesNuevos: 2 },
 ]
 
 export default function DevMetasClient() {

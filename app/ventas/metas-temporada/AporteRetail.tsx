@@ -4,9 +4,9 @@ import { useState } from 'react'
 import { ChevronDown, Lock, Store } from 'lucide-react'
 import {
   type Acumulado, type FilaMeta, type Escala, type RetailCorte,
-  clp, litros, pct, pctTxt, acumular, nivelPorPct, rangoFechas, periodoComercial, NIVEL_COLOR, NIVEL_BARRA,
+  clp, litros, entero, pct, pctTxt, acumular, nivelPorPct, rangoFechas, periodoComercial, NIVEL_COLOR, NIVEL_BARRA,
 } from './tipos'
-import { Barra, PctNivel, PorEntregar, Titulo, ORO } from './ui'
+import { Barra, Indicadores, PctNivel, PorEntregar, ResumenSemana, Titulo, ORO } from './ui'
 import { ClientesDelCorte } from './DetalleClientes'
 
 /**
@@ -138,6 +138,92 @@ export default function AporteRetail({
         </div>
       )}
     </section>
+  )
+}
+
+// ── Resumen de arriba con el Retail (bajo "Equipo · Semana N") ───────────────
+
+/**
+ * Pedido de Claudio (2026-12-11): bajo el resumen del equipo, el MISMO resumen
+ * con el Retail sumado (contra la misma meta) y, debajo, lo que pone el Retail
+ * solo. Sólo gerencia: VistaEquipo sólo lo dibuja si llegó el Retail (admin).
+ */
+export function ResumenConRetail({
+  fila, equipo, rt, hoy,
+}: {
+  /** Semana o mes elegido (fechas, nombre y estado). */
+  fila: FilaMeta
+  /** Suma de los 4 vendedores en lo elegido. */
+  equipo: Acumulado
+  rt: RetailCorte | null
+  hoy: string
+}) {
+  const rNeto = rt?.neto ?? 0
+  const rLitros = rt?.litros ?? 0
+  const rClientes = rt?.clientesNuevos ?? 0
+  const conRetail: Acumulado = {
+    ...equipo,
+    realNeto: equipo.realNeto + rNeto,
+    realNetoPorEntregar: equipo.realNetoPorEntregar + (rt?.netoPorEntregar ?? 0),
+    realLitros: equipo.realLitros + rLitros,
+    realClientes: equipo.realClientes + rClientes,
+  }
+  const futura = fila.estado === 'futura'
+  const quien = fila.tipo === 'periodo' ? 'este mes' : 'esta semana'
+
+  return (
+    <div className="mt-5 flex flex-col gap-5 border-t border-[var(--cc-line)] pt-5">
+      <p className="-mb-2 inline-flex items-center gap-1.5 self-start rounded-full bg-[var(--cc-gold-soft)] px-3 py-1 text-[12px] font-bold text-[var(--m-oro-texto)]">
+        <Lock size={12} /> Sólo gerencia · los vendedores no lo ven
+      </p>
+
+      <div>
+        <ResumenSemana prefijo="Equipo + Retail · " fila={fila} suma={conRetail} hoy={hoy} />
+      </div>
+
+      <div className="rounded-[14px] border border-[var(--cc-line)] bg-[var(--cc-card-2)] p-4 md:p-5">
+        <p className="mb-3 flex flex-wrap items-baseline gap-x-2 text-[var(--cc-ink)]">
+          <span className="inline-flex items-center gap-2 text-[17px] font-bold tracking-[-0.01em]">
+            <Store size={17} className="text-[var(--cc-gold)]" /> Lo que suma el Retail
+          </span>
+          <span className="text-[14px] font-medium text-[var(--cc-ink-2)]">
+            <span className="hidden md:inline">· </span>{fila.nombre} · % sobre la misma meta del equipo
+          </span>
+        </p>
+        {futura ? (
+          <p className="text-[14px] font-medium text-[var(--cc-ink-2)]">
+            {quien === 'este mes' ? 'Este mes' : 'Esta semana'} todavía no parte: el aporte del Retail se ve desde su primer día.
+          </p>
+        ) : (
+          <Indicadores
+            items={[
+              {
+                etiqueta: 'Ventas netas',
+                valor: clp(rNeto),
+                meta: `sobre ${clp(equipo.metaNeto)} de meta`,
+                porcentaje: pct(rNeto, equipo.metaNeto),
+                color: ORO,
+                nota: <PorEntregar monto={rt?.netoPorEntregar ?? 0} />,
+              },
+              {
+                etiqueta: 'Litros',
+                valor: `${litros(rLitros)} L`,
+                meta: `sobre ${litros(equipo.metaLitros)} L de meta`,
+                porcentaje: pct(rLitros, equipo.metaLitros),
+                color: ORO,
+              },
+              {
+                etiqueta: 'Clientes nuevos',
+                valor: <>+{entero(rClientes)}</>,
+                meta: `a los ${entero(equipo.realClientes)} del equipo · meta ${entero(equipo.metaClientes)}`,
+                porcentaje: pct(rClientes, equipo.metaClientes),
+                color: ORO,
+              },
+            ]}
+          />
+        )}
+      </div>
+    </div>
   )
 }
 
@@ -487,7 +573,9 @@ function MetaPeriodo({ nombre, meta, ventaNeto, ventaLitros }: { nombre: string;
 
 function sumarRetail(cortes: (RetailCorte | null)[]): RetailCorte {
   return cortes.reduce<RetailCorte>(
-    (a, r) => (r ? { ...a, neto: a.neto + r.neto, netoPorEntregar: a.netoPorEntregar + r.netoPorEntregar, litros: a.litros + r.litros } : a),
-    { tipo: 'semana', n: 0, fechaInicio: '', fechaFin: '', neto: 0, netoPorEntregar: 0, litros: 0 },
+    (a, r) => (r
+      ? { ...a, neto: a.neto + r.neto, netoPorEntregar: a.netoPorEntregar + r.netoPorEntregar, litros: a.litros + r.litros, clientesNuevos: a.clientesNuevos + r.clientesNuevos }
+      : a),
+    { tipo: 'semana', n: 0, fechaInicio: '', fechaFin: '', neto: 0, netoPorEntregar: 0, litros: 0, clientesNuevos: 0 },
   )
 }

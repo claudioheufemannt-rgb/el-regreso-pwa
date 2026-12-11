@@ -130,6 +130,8 @@ export interface RetailCorte {
   neto: number
   netoPorEntregar: number
   litros: number
+  /** Clientes cuyo primer pedido de la historia fue del Retail (misma regla que los vendedores). */
+  clientesNuevos: number
 }
 
 export function normalizarRetail(r: FilaVista): RetailCorte {
@@ -141,6 +143,7 @@ export function normalizarRetail(r: FilaVista): RetailCorte {
     neto: num(r.neto),
     netoPorEntregar: num(r.neto_por_entregar),
     litros: num(r.litros),
+    clientesNuevos: num(r.clientes_nuevos),
   }
 }
 

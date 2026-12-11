@@ -269,6 +269,22 @@ export interface Indicador {
   porcentaje: number | null
   /** Línea extra bajo la barra (p. ej. cuánto está por entregar). */
   nota?: React.ReactNode
+  /**
+   * Color fijo (p. ej. dorado del Retail): el % se lee como aporte ("+54%")
+   * y no se pinta por nivel — un aporte de 30% no es "bajo meta".
+   */
+  color?: string
+}
+
+function PctIndicador({ it, className }: { it: Indicador; className: string }) {
+  if (it.porcentaje === null) return null
+  if (!it.color) return <PctNivel valor={it.porcentaje} className={className} />
+  return <span className={`font-bold tabular-nums ${className}`} style={{ color: it.color }}>+{pctTxt(it.porcentaje)}</span>
+}
+
+function BarraIndicador({ it, alto }: { it: Indicador; alto: number }) {
+  if (it.porcentaje === null) return null
+  return it.color ? <Barra valor={it.porcentaje} alto={alto} color={it.color} /> : <BarraNivel valor={it.porcentaje} alto={alto} />
 }
 
 /**
@@ -298,12 +314,12 @@ export function Indicadores({ items }: { items: Indicador[] }) {
               <span className="truncate text-[14px] font-medium text-[var(--cc-ink-2)]">{it.etiqueta}</span>
               <span className="flex shrink-0 items-baseline gap-2">
                 <span className="text-[20px] font-bold tracking-[-0.02em] tabular-nums text-[var(--cc-ink)]">{it.valor}</span>
-                {it.porcentaje !== null && <PctNivel valor={it.porcentaje} className="w-[46px] text-right text-[14px]" />}
+                <PctIndicador it={it} className="w-[46px] text-right text-[14px]" />
               </span>
             </div>
             {it.porcentaje !== null && (
               <div className="mt-2 flex items-center gap-3">
-                <span className="flex-1"><BarraNivel valor={it.porcentaje} alto={7} /></span>
+                <span className="flex-1"><BarraIndicador it={it} alto={7} /></span>
                 {it.meta && <span className="shrink-0 text-[13px] font-medium tabular-nums text-[var(--cc-ink-2)]">{it.meta}</span>}
               </div>
             )}
@@ -317,10 +333,10 @@ export function Indicadores({ items }: { items: Indicador[] }) {
               <span className="truncate text-[28px] font-bold leading-tight tracking-[-0.02em] tabular-nums text-[var(--cc-ink)] lg:text-[30px]">
                 {it.valor}
               </span>
-              {it.porcentaje !== null && <PctNivel valor={it.porcentaje} className="shrink-0 text-[17px]" />}
+              <PctIndicador it={it} className="shrink-0 text-[17px]" />
             </div>
             <p className="mb-2.5 h-[20px] truncate text-[14px] font-medium tabular-nums text-[var(--cc-ink-2)]">{it.meta ?? ''}</p>
-            {it.porcentaje !== null && <div className="pr-6"><BarraNivel valor={it.porcentaje} alto={9} /></div>}
+            {it.porcentaje !== null && <div className="pr-6"><BarraIndicador it={it} alto={9} /></div>}
             {it.nota && <div className="mt-2 flex">{it.nota}</div>}
           </div>
         </div>
