@@ -3,7 +3,7 @@ import type { PdvResumen, PeriodoPdv } from './tipos'
 
 /**
  * Datos de la sección PDV. Sólo servidor (la usan la página y
- * GET /api/ventas/pdv). Una sola llamada a `pdv_resumen` trae todo el rango
+ * GET /api/pdv). Una sola llamada a `pdv_resumen` trae todo el rango
  * con sus dos comparaciones (rango anterior de igual largo y mismo tramo un
  * año antes) — ver supabase/migrations/pdv_resumen.sql.
  */

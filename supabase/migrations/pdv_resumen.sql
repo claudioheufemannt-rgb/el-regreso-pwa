@@ -1,4 +1,4 @@
--- Sección PDV (/ventas/pdv), 12-dic-2026.
+-- Módulo PDV (/pdv), 12-dic-2026.
 --
 -- El punto de venta propio (mostrador de Valdivia) llega en el informe de
 -- ventas del ERP como el cliente 'Cliente PDV': cada `pedido` es una boleta y

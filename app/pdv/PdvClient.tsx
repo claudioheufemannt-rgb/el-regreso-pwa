@@ -13,14 +13,15 @@ import {
 } from './tipos'
 
 /**
- * Sección PDV — venta del mostrador propio (Valdivia).
+ * Módulo PDV — venta del mostrador propio (Valdivia). Es un módulo del home,
+ * aparte de Ventas (pedido del usuario, 12-dic-2026).
  *
  * Mismo lenguaje visual que la vista principal de Ventas (tema claro propio,
  * colores hardcodeados a propósito: ver el comentario de C en
  * app/ventas/VentasHoyClient.tsx) y el mismo selector de rango: Hoy, Ayer,
  * 7D, 30D, Período 24→23, Año o fechas a mano.
  *
- * Cada rango se pide una vez a GET /api/ventas/pdv y queda en memoria: volver
+ * Cada rango se pide una vez a GET /api/pdv y queda en memoria: volver
  * a una pestaña ya vista es instantáneo.
  */
 
@@ -140,7 +141,7 @@ export default function PdvClient({ hoy, inicial, periodos }: { hoy: string; ini
   useEffect(() => {
     if (cache[clave] || fallidos[clave]) return
     let vivo = true
-    fetch(`/api/ventas/pdv?desde=${fechas.desde}&hasta=${fechas.hasta}`)
+    fetch(`/api/pdv?desde=${fechas.desde}&hasta=${fechas.hasta}`)
       .then(r => { if (!r.ok) throw new Error(String(r.status)); return r.json() })
       .then((d: PdvResumen) => { if (vivo) setCache(prev => ({ ...prev, [clave]: d })) })
       .catch(() => { if (vivo) setFallidos(prev => ({ ...prev, [clave]: true })) })
@@ -171,14 +172,14 @@ export default function PdvClient({ hoy, inicial, periodos }: { hoy: string; ini
         display: 'flex', flexDirection: 'column', gap: isDesktop ? 18 : 14,
       }}>
         <button
-          onClick={() => router.push('/ventas')}
+          onClick={() => router.push('/')}
           style={{
             display: 'inline-flex', alignItems: 'center', gap: 4, alignSelf: 'flex-start',
             background: C.card, border: `1px solid ${C.line}`, borderRadius: 100, padding: '7px 14px 7px 10px',
             color: C.text, fontSize: 13, fontWeight: 700, cursor: 'pointer', minHeight: 36,
           }}
         >
-          <ChevronLeft size={17} strokeWidth={2.5} color={C.blue} /> Ventas
+          <ChevronLeft size={17} strokeWidth={2.5} color={C.blue} /> Volver
         </button>
 
         {/* Header */}

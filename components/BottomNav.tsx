@@ -1,7 +1,7 @@
 'use client'
 
 import { usePathname } from 'next/navigation'
-import { BarChart2, Users, Package, FileText, TrendingUp, Wallet, CircleDollarSign, Layers, Target, Shirt, Store } from 'lucide-react'
+import { BarChart2, Users, Package, FileText, TrendingUp, Wallet, CircleDollarSign, Layers, Target, Shirt } from 'lucide-react'
 import { useUser } from '@/lib/userContext'
 import { NavPill, type NavItem } from '@/components/ui/NavPill'
 
@@ -21,7 +21,6 @@ import { NavPill, type NavItem } from '@/components/ui/NavPill'
 // ver app/ventas/metas-temporada) justo después de Ventas, porque es lo que
 // el vendedor más mira en el celular. Para el vendedor, Clientes se corre
 // detrás de Deudores: así Deudores sigue visible sin pasar por "Más".
-// 12-dic-2026: PDV (venta del mostrador propio) sólo para admins, después de Metas.
 const VENDEDOR_ITEMS: NavItem[] = [
   { href: '/ventas',              icon: BarChart2,        label: 'Ventas',       exact: true },
   { href: '/ventas/metas-temporada', icon: Target,           label: 'Metas'                     },
@@ -36,7 +35,6 @@ const VENDEDOR_ITEMS: NavItem[] = [
 const ADMIN_ITEMS: NavItem[] = [
   { href: '/ventas',                      icon: BarChart2,        label: 'Ventas',       exact: true },
   { href: '/ventas/metas-temporada', icon: Target,           label: 'Metas'                     },
-  { href: '/ventas/pdv',                  icon: Store,            label: 'PDV'                       },
   { href: '/ventas/stock',                icon: Package,          label: 'Stock'                     },
   { href: '/ventas/clientes',             icon: Users,            label: 'Clientes'                  },
   { href: '/ventas/deudores',             icon: CircleDollarSign, label: 'Deudores'                  },

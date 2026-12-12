@@ -1,6 +1,6 @@
 'use client'
 
-import { BarChart2, Users, Package, FileText, TrendingUp, Wallet, CircleDollarSign, Layers, Target, Shirt, Store } from 'lucide-react'
+import { BarChart2, Users, Package, FileText, TrendingUp, Wallet, CircleDollarSign, Layers, Target, Shirt } from 'lucide-react'
 import SidebarShell, { SidebarNavItem } from './SidebarShell'
 
 // 31-ago-2026: se sacó Misiones (módulo dado de baja) y se agregó Deudores
@@ -10,11 +10,9 @@ import SidebarShell, { SidebarNavItem } from './SidebarShell'
 // 15-oct-2026: se agregó Metas (plan de venta temporada oct 2026 – mar 2027,
 // ver app/ventas/metas-temporada).
 // 25-nov-2026: se agregó Merch (detalle de ventas de merch; ver app/ventas/merch).
-// 12-dic-2026: se agregó PDV (venta del mostrador propio, sólo admins; ver app/ventas/pdv).
 const navItems: SidebarNavItem[] = [
   { href: '/ventas',                     icon: BarChart2,        label: 'Hoy',          exact: true, adminOnly: false },
   { href: '/ventas/metas-temporada',      icon: Target,           label: 'Metas',                    adminOnly: false },
-  { href: '/ventas/pdv',                 icon: Store,            label: 'PDV',                      adminOnly: true },
   { href: '/ventas/cotizaciones',        icon: FileText,         label: 'Cotizaciones',              adminOnly: false },
   { href: '/ventas/rentabilidad',        icon: TrendingUp,       label: 'Rentabilidad',               margenesOnly: true },
   { href: '/ventas/comisiones',          icon: Wallet,           label: 'Comisiones',                 margenesOnly: true },

@@ -1,13 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { getServerUser } from '@/lib/auth'
-import { getPdvResumen } from '@/app/ventas/pdv/pdvData'
-import { esFechaISO } from '@/app/ventas/pdv/tipos'
+import { getPdvResumen } from '@/app/pdv/pdvData'
+import { esFechaISO } from '@/app/pdv/tipos'
 
 export const dynamic = 'force-dynamic'
 
 /**
- * GET /api/ventas/pdv?desde=YYYY-MM-DD&hasta=YYYY-MM-DD
+ * GET /api/pdv?desde=YYYY-MM-DD&hasta=YYYY-MM-DD
  * Resumen del punto de venta propio para un rango. Sólo admins (la venta del
  * mostrador no es la cartera de un vendedor).
  */

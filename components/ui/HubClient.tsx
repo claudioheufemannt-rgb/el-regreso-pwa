@@ -404,6 +404,19 @@ export default function HubClient({ isAdmin, nombre, macroArea }: {
             img="/hub-ventas.webp"
           />
 
+          {/* PDV: venta del mostrador propio (boletas, productos, horas).
+              Módulo aparte de Ventas — solo administradores. */}
+          {isAdmin && (
+            <ModuleCard
+              href="/pdv"
+              color="#38BDF8"
+              rgb="56,189,248"
+              title="Ventas PDV"
+              subtitle="Venta del día, productos y horas del mostrador"
+              img="/hub-ventas.webp"
+            />
+          )}
+
           {/* Control Comercial: analítica gerencial, solo Gerente General/Comercial + Analista Control de Gestión. */}
           {user?.puedeVerControlComercial && (
             <ModuleCard

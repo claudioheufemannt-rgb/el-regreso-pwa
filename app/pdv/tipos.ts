@@ -1,5 +1,5 @@
 /**
- * Tipos y utilidades de la sección PDV (/ventas/pdv).
+ * Tipos y utilidades del módulo PDV (/pdv).
  *
  * El PDV es el mostrador propio (Valdivia). En el informe de ventas del ERP
  * llega como el cliente 'Cliente PDV': cada pedido es una boleta y la hora de
