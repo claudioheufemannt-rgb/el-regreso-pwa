@@ -355,12 +355,16 @@ export function indicadoresDe(a: Acumulado): Indicador[] {
       porcentaje: pct(a.realNeto, a.metaNeto),
       nota: <PorEntregar monto={a.realNetoPorEntregar} />,
     },
-    { etiqueta: 'Litros', valor: `${litros(a.realLitros)} L`, meta: `de ${litros(a.metaLitros)} L`, porcentaje: pct(a.realLitros, a.metaLitros) },
+    { etiqueta: 'Litros', valor: `${litros(a.realLitros)} L`, ...(a.metaLitros > 0
+      ? { meta: `de ${litros(a.metaLitros)} L`, porcentaje: pct(a.realLitros, a.metaLitros) }
+      : { meta: null, porcentaje: null }) },
     {
       etiqueta: 'Clientes nuevos',
-      valor: <>{entero(a.realClientes)} <span className="font-semibold text-[var(--cc-ink-3)]">/ {entero(a.metaClientes)}</span></>,
+      valor: a.metaClientes > 0
+        ? <>{entero(a.realClientes)} <span className="font-semibold text-[var(--cc-ink-3)]">/ {entero(a.metaClientes)}</span></>
+        : entero(a.realClientes),
       meta: null,
-      porcentaje: pct(a.realClientes, a.metaClientes),
+      porcentaje: a.metaClientes > 0 ? pct(a.realClientes, a.metaClientes) : null,
     },
   ]
 }
@@ -369,8 +373,9 @@ export function indicadoresDe(a: Acumulado): Indicador[] {
 export function indicadoresMeta(a: Acumulado): Indicador[] {
   return [
     { etiqueta: 'Meta ventas netas', valor: clp(a.metaNeto), meta: null, porcentaje: null },
-    { etiqueta: 'Meta litros', valor: `${litros(a.metaLitros)} L`, meta: null, porcentaje: null },
-    { etiqueta: 'Meta clientes nuevos', valor: entero(a.metaClientes), meta: null, porcentaje: null },
+    // Un canal (Ecommerce) sólo tiene meta en $: no se muestra "Meta 0".
+    ...(a.metaLitros > 0 ? [{ etiqueta: 'Meta litros', valor: `${litros(a.metaLitros)} L`, meta: null, porcentaje: null }] : []),
+    ...(a.metaClientes > 0 ? [{ etiqueta: 'Meta clientes nuevos', valor: entero(a.metaClientes), meta: null, porcentaje: null }] : []),
   ]
 }
 
@@ -503,6 +508,7 @@ function DetalleProductos({ id, fila }: { id: string; fila: FilaMeta }) {
       </div>
       {productos.map(p => {
         const cumpl = pct(p.real, p.meta)
+        const sinMeta = p.meta <= 0
         const logrado = !futura && p.meta > 0 && cumpl >= 100
         const color = NIVEL_COLOR[nivelPorPct(cumpl)]
         const textoPct = (
@@ -512,7 +518,7 @@ function DetalleProductos({ id, fila }: { id: string; fila: FilaMeta }) {
                 <Check size={10} strokeWidth={3.5} />
               </span>
             )}
-            {futura ? <span className="text-[var(--cc-ink-3)]">—</span> : pctTxt(cumpl)}
+            {futura || sinMeta ? <span className="text-[var(--cc-ink-3)]">—</span> : pctTxt(cumpl)}
           </>
         )
         return (
@@ -522,7 +528,7 @@ function DetalleProductos({ id, fila }: { id: string; fila: FilaMeta }) {
           >
             <span className="truncate font-medium text-[var(--cc-ink)]">{p.nombre}</span>
             <span className="text-right font-semibold tabular-nums text-[var(--cc-ink)]">{futura ? '—' : p.real === 0 ? '0' : litros(p.real)}</span>
-            <span className="text-right font-medium tabular-nums text-[var(--cc-ink-2)]">{entero(p.meta)}</span>
+            <span className="text-right font-medium tabular-nums text-[var(--cc-ink-2)]">{sinMeta ? '—' : entero(p.meta)}</span>
             {/* Cumplimiento: debajo en móvil (fila completa), columna propia en escritorio */}
             <span className="col-span-3 flex items-center gap-3 md:col-span-1 md:pl-6">
               <span className="flex-1">{futura ? <Barra valor={0} alto={7} /> : <BarraNivel valor={cumpl} alto={7} />}</span>
@@ -579,16 +585,16 @@ export function FranjaAcumulado({ a, periodo, quien }: { a: Acumulado; periodo: 
       <div className="min-w-0 lg:px-6">
         <p className="mb-1 text-[14px] font-medium text-[var(--cc-ink-2)]">Litros</p>
         <p className="truncate text-[17px] font-bold tabular-nums text-[var(--cc-ink)]">
-          {litros(a.realLitros)} <span className="font-medium text-[var(--cc-ink-2)]">/ {litros(a.metaLitros)} L</span>
+          {litros(a.realLitros)} <span className="font-medium text-[var(--cc-ink-2)]">{a.metaLitros > 0 && `/ ${litros(a.metaLitros)} `}L</span>
         </p>
-        <PctNivel valor={pct(a.realLitros, a.metaLitros)} className="text-[13px]" />
+        {a.metaLitros > 0 && <PctNivel valor={pct(a.realLitros, a.metaLitros)} className="text-[13px]" />}
       </div>
       <div className="min-w-0 lg:pl-6">
         <p className="mb-1 text-[14px] font-medium text-[var(--cc-ink-2)]">Clientes nuevos</p>
         <p className="text-[17px] font-bold tabular-nums text-[var(--cc-ink)]">
-          {entero(a.realClientes)} <span className="font-medium text-[var(--cc-ink-2)]">/ {entero(a.metaClientes)}</span>
+          {entero(a.realClientes)}{a.metaClientes > 0 && <span className="font-medium text-[var(--cc-ink-2)]"> / {entero(a.metaClientes)}</span>}
         </p>
-        <PctNivel valor={pct(a.realClientes, a.metaClientes)} className="text-[13px]" />
+        {a.metaClientes > 0 && <PctNivel valor={pct(a.realClientes, a.metaClientes)} className="text-[13px]" />}
       </div>
     </section>
   )
@@ -600,7 +606,7 @@ export function PieTemporada({ metaNeto, metaLitros, realNeto }: { metaNeto: num
   return (
     <footer className="mt-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-[var(--cc-line)] pt-3 text-[13px] font-medium tabular-nums text-[var(--cc-ink-2)]">
       <p>
-        Meta temporada: <strong className="font-bold text-[var(--cc-ink)]">{clp(metaNeto)}</strong> · {litros(metaLitros)} L
+        Meta temporada: <strong className="font-bold text-[var(--cc-ink)]">{clp(metaNeto)}</strong>{metaLitros > 0 && ` · ${litros(metaLitros)} L`}
       </p>
       <div className="flex items-center gap-3">
         <span className="w-[140px] md:w-[200px]"><Barra valor={p} alto={6} /></span>

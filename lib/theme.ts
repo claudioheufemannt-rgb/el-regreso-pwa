@@ -11,6 +11,8 @@ export const VEND_COLOR: Record<string, string> = {
   'Marion Meza':      '#34D399',
   'Marcelo Diaz':     '#F59E0B',
   'Yadro Fabijancic': '#F472B6',
+  'OnLine':           '#22D3EE',
+  'Ecommerce':        '#22D3EE',
 }
 
 /** Color del vendedor con fallback estable (no usar índices ni azar). */

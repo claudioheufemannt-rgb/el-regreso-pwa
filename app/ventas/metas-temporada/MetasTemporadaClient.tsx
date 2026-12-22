@@ -3,9 +3,10 @@
 import { useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { ArrowLeft, RefreshCw } from 'lucide-react'
-import { type FilaMeta, type Escala, type RetailCorte, semanaInicial } from './tipos'
+import { type FilaMeta, type Escala, type RetailCorte, type MesCanal, semanaInicial, esCanal } from './tipos'
 import VistaVendedor, { SinMetas } from './VistaVendedor'
 import VistaEquipo, { type VendedorPlan } from './VistaEquipo'
+import HistorialCanal from './HistorialCanal'
 import { etiquetaVendedor, nombreCorto } from '@/lib/types'
 
 const EQUIPO = '__equipo__'
@@ -17,9 +18,9 @@ const EQUIPO = '__equipo__'
  * de Tailwind (ver globals.css). El resto de Ventas sigue oscuro.
  */
 export default function MetasTemporadaClient({
-  filas, periodos, retail, esAdmin, hoy, error,
+  filas, periodos, retail, historialEcommerce, esAdmin, hoy, error,
 }: {
-  filas: FilaMeta[]; periodos: FilaMeta[]; retail: RetailCorte[]; esAdmin: boolean; hoy: string; error: string | null
+  filas: FilaMeta[]; periodos: FilaMeta[]; retail: RetailCorte[]; historialEcommerce: MesCanal[]; esAdmin: boolean; hoy: string; error: string | null
 }) {
   const router = useRouter()
   const [elegido, setElegido] = useState<string>(EQUIPO)
@@ -45,7 +46,9 @@ export default function MetasTemporadaClient({
       porUsuario.set(f.userId, v)
     }
     for (const p of periodos) porUsuario.get(p.userId)?.periodos.push(p)
-    return [...porUsuario.values()].sort((a, b) => a.vendedor.localeCompare(b.vendedor, 'es'))
+    return [...porUsuario.values()].sort((a, b) =>
+      // Los canales van después de las regiones.
+      Number(esCanal(a.userId)) - Number(esCanal(b.userId)) || a.vendedor.localeCompare(b.vendedor, 'es'))
   }, [filas, periodos])
 
   const seleccionado = esAdmin ? vendedores.find(v => v.userId === elegido) ?? null : vendedores[0] ?? null
@@ -56,10 +59,13 @@ export default function MetasTemporadaClient({
   }
 
   let contexto: React.ReactNode = null
-  if (esAdmin && seleccionado) {
+  const canales = vendedores.filter(v => esCanal(v.userId))
+  if (esAdmin && seleccionado && esCanal(seleccionado.userId)) {
+    contexto = <><strong className="font-semibold text-[var(--cc-ink)]">{seleccionado.territorio}</strong> · canal que suma a la meta del área</>
+  } else if (esAdmin && seleccionado) {
     contexto = <>Viendo lo mismo que ve <strong className="font-semibold text-[var(--cc-ink)]">{etiquetaVendedor(seleccionado.vendedor)}</strong> · {seleccionado.territorio}</>
   } else if (esAdmin && vendedores.length) {
-    contexto = <>Vista del equipo · {vendedores.length} vendedores</>
+    contexto = <>Vista del equipo · {vendedores.length - canales.length} regiones{canales.map(c => ` + ${c.territorio}`)}</>
   } else if (seleccionado) {
     contexto = <><strong className="font-semibold text-[var(--cc-ink)]">{etiquetaVendedor(seleccionado.vendedor)}</strong> · {seleccionado.territorio}</>
   }
@@ -82,7 +88,12 @@ export default function MetasTemporadaClient({
   } else if (!esAdmin) {
     contenido = <VistaVendedor filas={filas} periodos={periodos} hoy={hoy} corte={corte} />
   } else if (seleccionado) {
-    contenido = <VistaVendedor key={seleccionado.userId} filas={seleccionado.filas} periodos={seleccionado.periodos} hoy={hoy} corte={corte} />
+    contenido = (
+      <>
+        <VistaVendedor key={seleccionado.userId} filas={seleccionado.filas} periodos={seleccionado.periodos} hoy={hoy} corte={corte} />
+        {esCanal(seleccionado.userId) && <HistorialCanal meses={historialEcommerce} hoy={hoy} />}
+      </>
+    )
   } else if (vendedores.length) {
     contenido = <VistaEquipo vendedores={vendedores} retail={retail} hoy={hoy} corte={corte} onElegir={elegir} />
   } else {

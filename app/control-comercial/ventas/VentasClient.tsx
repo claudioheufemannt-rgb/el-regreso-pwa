@@ -220,7 +220,7 @@ export default function VentasClient() {
                         }}
                       >
                         {t.tipo === 'canal'
-                          ? (t.territorio.toLowerCase().includes('online')
+                          ? (t.territorio === 'Ecommerce'
                             ? <Globe size={15} color="var(--cc-blue)" strokeWidth={2} />
                             : <ShoppingCart size={15} color="var(--cc-blue)" strokeWidth={2} />)
                           : <MapPin size={15} color="var(--cc-gold)" strokeWidth={2} />}

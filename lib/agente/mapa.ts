@@ -75,7 +75,7 @@ export const AREAS: AreaMapa[] = [
       'clientes (~960, ficha ERP): id, nombre_fantasia (único), razon_social, vendedor (cartera), localidad, provincia, categoria, tipo, giro, condicion_venta, lista_precios, dias_pago (PACTADO), limite_cta_cte, dias_pago_real_mediana (REAL medido), lat, lng, created_at',
       'client_scores (vista materializada, 1 fila por cliente): score 0-100, segmento A-E, alert_level (ok | proximo | vencido | critico), dias_sin_compra, ciclo_promedio_dias, siguiente_compra_estimada, litros_totales, revenue_total, total_pedidos, pedidos_por_mes, primera_compra, ultima_compra, es_estacional, vendedor_actual',
       'client_raw_metrics (vista EN VIVO, más lenta): mismas métricas de frecuencia con dias_sin_compra y dias_para_siguiente al día',
-      'mv_clientes_estado: estado (activo | riesgo | inactivo | perdido), territorio (Los Lagos, Los Ríos, La Araucanía, Metropolitana, Online Nacional, Retail), dias_sin_compra, ciclo_promedio_dias',
+      'mv_clientes_estado: estado (activo | riesgo | inactivo | perdido), territorio (Los Lagos, Los Ríos, La Araucanía, Metropolitana, Ecommerce, Retail), dias_sin_compra, ciclo_promedio_dias',
       'clientes_estado: estado/nota MANUAL que pone un admin sobre un cliente',
       'predicciones_compra (~28 mil): historial de predicciones · nombre_fantasia, fecha_prediccion, fecha_estimada, fecha_real, error_dias (precisión del modelo)',
     ],
@@ -85,7 +85,7 @@ export const AREAS: AreaMapa[] = [
     ],
     trampas: [
       'RUT, correo, teléfono y dirección están bloqueados.',
-      'clientes.vendedor incluye valores que no son personas: Inactivo, Incobrable, Incobrable 2024/2025, CERVECERÍA, OnLine, Vendedor Muestras.',
+      'clientes.vendedor incluye valores que no son personas: Inactivo, Incobrable, Incobrable 2024/2025, CERVECERÍA, OnLine (= canal Ecommerce, la tienda web), Vendedor Muestras.',
     ],
   },
   {

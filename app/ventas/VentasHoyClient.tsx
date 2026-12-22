@@ -1468,7 +1468,7 @@ function TarjetaMetaPeriodo({ meta, onAbrir }: { meta: MetaPeriodo; onAbrir: () 
           <Target size={15} color={C.blue} />
         </span>
         <p style={{ flex: 1, minWidth: 0, fontSize: 11, fontWeight: 700, color: C.muted, letterSpacing: '.05em' }}>
-          {meta.vendedores > 1 ? 'META DEL EQUIPO' : 'MI META'} · {meta.nombre.toUpperCase()}
+          {meta.vendedores > 1 ? 'META DEL ÁREA' : 'MI META'} · {meta.nombre.toUpperCase()}
         </p>
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 2, fontSize: 12, fontWeight: 700, color: C.blue, flexShrink: 0 }}>
           Ver metas <ChevronRight size={14} />

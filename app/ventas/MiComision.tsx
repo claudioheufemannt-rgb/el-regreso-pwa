@@ -613,7 +613,7 @@ function Resumen({ resumen, cartera, porCategoria }: {
           )
         })()}
         <p style={nota}>
-          Cartera = clientes del área que compraron en los últimos 90 días (sin OnLine).
+          Cartera = clientes del área que compraron en los últimos 90 días (sin Ecommerce).
           Un cliente está activo si tiene 2 o más visitas registradas en Terreno y 1 pedido
           en el período. Bono: {ESCALAS_ACTIVACION[1].minimoPct}% → {fComision(ESCALAS_ACTIVACION[1].bono)},{' '}
           {ESCALAS_ACTIVACION[0].minimoPct}% → {fComision(ESCALAS_ACTIVACION[0].bono)}.

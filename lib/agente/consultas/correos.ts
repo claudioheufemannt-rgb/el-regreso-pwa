@@ -51,7 +51,7 @@ export const clientesProximosAPedir: Consulta = {
     const zonaPedida = texto(args.zona)
     const cartera = zonaPedida ? ZONAS.find(([re]) => re.test(zonaPedida))?.[1] : undefined
     if (zonaPedida && !cartera) {
-      return { error: `Zona "${zonaPedida}" no reconocida. Zonas: ${Object.values(ETIQUETA_CARTERA).map(e => e.corta).join(', ')}.` }
+      return { error: `Zona "${zonaPedida}" no reconocida. Zonas: ${ZONAS.map(([, c]) => ETIQUETA_CARTERA[c].corta).join(', ')}.` }
     }
     const etiquetaZona = cartera ? ETIQUETA_CARTERA[cartera].larga : null
 

@@ -56,6 +56,44 @@ export interface Acumulado {
   realClientes: number
 }
 
+/**
+ * Canal sin vendedor (Ecommerce): su fila viene con user_id null y sólo la ven
+ * los admins. Suma a la meta del área en $; no tiene meta de litros ni de
+ * clientes nuevos (plan_metas_canales).
+ */
+const PREFIJO_CANAL = 'canal:'
+export const esCanal = (userId: string) => userId.startsWith(PREFIJO_CANAL)
+export const canalDe = (userId: string) => userId.slice(PREFIJO_CANAL.length)
+
+/** Un mes 24→23 del historial de un canal (RPC plan_metas_canal_historial). */
+export interface MesCanal {
+  /** 'YYYY-MM-01' del mes en que termina el período. */
+  mes: string
+  fechaInicio: string
+  fechaFin: string
+  metaNeto: number
+  neto: number
+  litros: number
+  pedidos: number
+  clientes: number
+}
+
+export function normalizarMesCanal(r: FilaVista): MesCanal {
+  return {
+    mes: String(r.mes),
+    fechaInicio: String(r.fecha_inicio),
+    fechaFin: String(r.fecha_fin),
+    metaNeto: num(r.meta_neto),
+    neto: num(r.neto),
+    litros: num(r.litros),
+    pedidos: num(r.pedidos),
+    clientes: num(r.clientes),
+  }
+}
+
+/** "Diciembre 2026" */
+export const nombreMesCanal = (m: MesCanal) => `${MESES_LARGOS[Number(m.mes.slice(5, 7)) - 1]} ${m.mes.slice(0, 4)}`
+
 // ── Normalización ───────────────────────────────────────────────────────────
 
 export type FilaVista = Record<string, string | number | null>
@@ -70,7 +108,7 @@ export function normalizarFila(r: FilaVista): FilaMeta {
     nombre: `Semana ${num(r.semana)}`,
     corto: `S${num(r.semana)}`,
     territorio: String(r.territorio ?? ''),
-    userId: String(r.user_id),
+    userId: r.user_id ? String(r.user_id) : `${PREFIJO_CANAL}${r.territorio}`,
     vendedor: String(r.vendedor ?? ''),
     semana: num(r.semana),
     fechaInicio: String(r.fecha_inicio),
@@ -231,7 +269,13 @@ export function semanaInicial(filas: FilaMeta[]) {
   return filas.length ? Math.min(...filas.map(f => f.semana)) : 1
 }
 
+/**
+ * Suma de filas. Los clientes nuevos de un canal no se mezclan con los de los
+ * vendedores: en la web casi todo comprador es nuevo e inflaría una meta que es
+ * de aperturas en terreno. Si sólo hay filas del canal, sí se cuentan.
+ */
 export function acumular(filas: FilaMeta[]): Acumulado {
+  const soloCanal = filas.every(f => esCanal(f.userId))
   return filas.reduce<Acumulado>(
     (a, f) => ({
       metaNeto: a.metaNeto + f.metaNeto,
@@ -240,7 +284,7 @@ export function acumular(filas: FilaMeta[]): Acumulado {
       metaLitros: a.metaLitros + f.metaLitros,
       realLitros: a.realLitros + f.realLitros,
       metaClientes: a.metaClientes + f.metaClientes,
-      realClientes: a.realClientes + f.realClientes,
+      realClientes: a.realClientes + (soloCanal || !esCanal(f.userId) ? f.realClientes : 0),
     }),
     { metaNeto: 0, realNeto: 0, realNetoPorEntregar: 0, metaLitros: 0, realLitros: 0, metaClientes: 0, realClientes: 0 },
   )

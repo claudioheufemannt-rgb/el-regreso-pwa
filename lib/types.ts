@@ -24,7 +24,7 @@ export const VENDEDOR_GRUPOS: Record<string, string[]> = {
   // para la cartera de Valdivia tras la salida de Javier/Carlos — van al mismo
   // grupo para no cortar las series históricas.
   'Equipo Ventas':     ['Equipo Ventas', 'Vendedor 1', 'Javier Badilla', 'Carlos Urrejola', 'Transición 1', 'Transición 2', 'Claudio Heufemann', 'Douglas Koenig', 'Mariel Lillo', 'Rodrigo Solis', 'Benja Alarcón', 'CERVECERÍA'],
-  'OnLine':            ['OnLine'],
+  'Ecommerce':         ['OnLine'],
   // Yadro va con las dos grafías a propósito: la BD las tiene inconsistentes
   // (users → 'Favijancic' con v, clientes.vendedor → 'Fabijancic' con b) y no
   // sabemos cuál usará el ERP cuando empiece a reportar sus ventas.
@@ -199,6 +199,8 @@ export const ETIQUETA_CARTERA: Record<string, { larga: string; corta: string; in
   'Nicol Delgado':     { larga: 'Región de los Ríos',     corta: 'Los Ríos',      ini: 'LR' },
   'Marcelo Diaz':      { larga: 'Región de la Araucanía', corta: 'Araucanía',     ini: 'AR' },
   'Claudio Heufemann': { larga: 'Retail',                 corta: 'Retail',        ini: 'RE' },
+  // Canal, no persona: el ERP lo trae como vendedor 'OnLine' (Claudio, 2026-12-22).
+  'OnLine':            { larga: 'Ecommerce',              corta: 'Ecommerce',     ini: 'EC' },
 }
 
 /** Otros nombres con que aparece la misma persona (login de la app, nombre

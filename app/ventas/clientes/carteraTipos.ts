@@ -14,7 +14,7 @@ export const CARTERAS: { key: Exclude<CarteraKey, 'otros'>; vendedor: string; no
   { key: 'araucania', vendedor: 'Marcelo Diaz',      nombre: ETIQUETA_CARTERA['Marcelo Diaz'].corta,      color: '#F97316' },
   { key: 'rm',        vendedor: 'Yadro Fabijancic',  nombre: ETIQUETA_CARTERA['Yadro Fabijancic'].corta,  color: '#A78BFA' },
   { key: 'retail',    vendedor: 'Claudio Heufemann', nombre: ETIQUETA_CARTERA['Claudio Heufemann'].corta, color: '#D4AF37' },
-  { key: 'online',    vendedor: 'OnLine',            nombre: 'OnLine',                                    color: '#F472B6' },
+  { key: 'online',    vendedor: 'OnLine',            nombre: ETIQUETA_CARTERA['OnLine'].corta,            color: '#F472B6' },
 ]
 
 /** Clientes cuyo vendedor (asignado y de su última compra) no es una cartera

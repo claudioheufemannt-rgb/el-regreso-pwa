@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react'
 import { ArrowDown, ArrowUp, ChevronDown, Download } from 'lucide-react'
 import {
   type FilaMeta, type Acumulado, type RetailCorte,
-  clp, entero, pctTxt, pct,
+  clp, entero, pctTxt, pct, esCanal,
   semanaEnCurso, semanaTope, acumular, acumuladoPeriodo, periodoDeSemana, periodoElegido, fechaCorta,
   nivelPorPct, nivelDeSemana, NIVEL_COLOR, NIVEL_BARRA, NIVEL_LABEL,
 } from './tipos'
@@ -46,11 +46,14 @@ function periodoMedido(v: VendedorPlan, actual: FilaMeta | null, hoy: string) {
 type Orden = 'zona' | 'semana' | 'acumulado'
 
 /** Orden fijo del ranking (Claudio, 2026-12-11): RM, Los Ríos, Araucanía, Los Lagos. */
-const ORDEN_ZONA = ['Metropolitana', 'Los Ríos', 'Araucanía', 'Los Lagos', 'Retail']
+const ORDEN_ZONA = ['Metropolitana', 'Los Ríos', 'Araucanía', 'Los Lagos', 'Ecommerce', 'Retail']
 const posZona = (vendedor: string) => {
   const i = ORDEN_ZONA.indexOf(nombreCorto(vendedor))
   return i === -1 ? ORDEN_ZONA.length : i
 }
+
+/** Segunda línea del ranking: el territorio, o qué es si no es una región. */
+const subtitulo = (r: VendedorPlan) => (esCanal(r.userId) ? 'Canal · tienda web' : r.territorio)
 
 export default function VistaEquipo({
   vendedores, retail, hoy, corte, onElegir,
@@ -86,10 +89,12 @@ export default function VistaEquipo({
   const [orden, setOrden] = useState<Orden>('zona')
   const [desc, setDesc] = useState(true)
   const ordenado = useMemo(() => {
-    if (orden === 'zona') return [...ranking].sort((a, b) => posZona(a.vendedor) - posZona(b.vendedor))
+    // El Ecommerce es un canal: va siempre bajo las regiones (Claudio, 2026-12-22).
+    const canal = (r: FilaRanking) => Number(esCanal(r.userId))
+    if (orden === 'zona') return [...ranking].sort((a, b) => canal(a) - canal(b) || posZona(a.vendedor) - posZona(b.vendedor))
     const valor = (r: FilaRanking) =>
       orden === 'semana' ? r.actual?.pctNeto ?? -1 : r.acumPeriodo ? pct(r.acumPeriodo.realNeto, r.acumPeriodo.metaNeto) : -1
-    return [...ranking].sort((a, b) => (desc ? valor(b) - valor(a) : valor(a) - valor(b)))
+    return [...ranking].sort((a, b) => canal(a) - canal(b) || (desc ? valor(b) - valor(a) : valor(a) - valor(b)))
   }, [ranking, orden, desc])
 
   const cambiarOrden = (o: Orden) => {
@@ -141,7 +146,7 @@ export default function VistaEquipo({
             </div>
           }
         >
-          Ranking por vendedor
+          Ranking por región y canal
         </Titulo>
         <TablaRanking ranking={ordenado} nombre={semanaRef?.nombre ?? ''} />
       </section>
@@ -207,7 +212,7 @@ function TablaRanking({ ranking, nombre }: { ranking: FilaRanking[]; nombre: str
   return (
     <div>
       <div className={`hidden ${COLS_RANKING} gap-x-4 border-b border-[var(--cc-line)] px-3 pb-2 text-[12px] font-semibold uppercase tracking-[0.04em] text-[var(--cc-ink-3)] lg:grid`}>
-        <span>#</span><span>Vendedor</span><span>{nombre} · Ventas / Meta</span><span /><span>Avance</span>
+        <span>#</span><span>Región / canal</span><span>{nombre} · Ventas / Meta</span><span /><span>Avance</span>
         <span title="Venta del período 24→23 contra la meta que correspondía hasta hoy">
           {ref ? `Acum. ${ref.nombre} al ${fechaCorta(ref.corte)}` : 'Acumulado del período'}
         </span><span className="text-right">Clientes</span><span />
@@ -234,7 +239,7 @@ function TablaRanking({ ranking, nombre }: { ranking: FilaRanking[]; nombre: str
             <span className="hidden lg:contents">
               <span className="min-w-0">
                 <span className="block truncate text-[15px] font-bold text-[var(--cc-ink)]">{etiquetaVendedor(r.vendedor)}</span>
-                <span className="block truncate text-[13px] font-medium text-[var(--cc-ink-2)]">{r.territorio}</span>
+                <span className="block truncate text-[13px] font-medium text-[var(--cc-ink-2)]">{subtitulo(r)}</span>
               </span>
               <span className="flex min-w-0 flex-col">
                 <span className="truncate text-[14px] font-medium tabular-nums text-[var(--cc-ink-2)]">
@@ -273,7 +278,9 @@ function TablaRanking({ ranking, nombre }: { ranking: FilaRanking[]; nombre: str
               )}
             </span>
             <span className="hidden text-right text-[14px] font-bold tabular-nums text-[var(--cc-ink)] lg:block">
-              {!a ? '—' : futura ? (
+              {!a ? '—' : esCanal(r.userId) ? (
+                futura ? '—' : entero(a.realClientes)
+              ) : futura ? (
                 <span className="font-medium text-[var(--cc-ink-2)]">meta {entero(a.metaClientes)}</span>
               ) : (
                 <>{entero(a.realClientes)}<span className="font-medium text-[var(--cc-ink-2)]">/{entero(a.metaClientes)}</span></>
@@ -327,8 +334,11 @@ function FilaRankingMovil({ r, pos, abierta }: { r: FilaRanking; pos: number; ab
           <span className="min-w-0">
             <span className="block text-[15px] font-bold leading-snug text-[var(--cc-ink)]">{etiquetaVendedor(r.vendedor)}</span>
             <span className="block text-[13px] font-medium text-[var(--cc-ink-2)]">
-              {r.territorio}
-              {a && (
+              {subtitulo(r)}
+              {a && esCanal(r.userId) && !futura && (
+                <> · <span className="whitespace-nowrap"><strong className={fuerte}>{entero(a.realClientes)}</strong> nuevos</span></>
+              )}
+              {a && !esCanal(r.userId) && (
                 <> · <span className="whitespace-nowrap">{futura
                   ? <>meta {entero(a.metaClientes)} nuevos</>
                   : <><strong className={fuerte}>{entero(a.realClientes)}</strong>/{entero(a.metaClientes)} nuevos</>}</span></>

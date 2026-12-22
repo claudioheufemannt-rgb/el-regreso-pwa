@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { ChevronDown, MapPin, RefreshCw, Sparkles, Truck } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
-import { type FilaMeta, clp, litros, entero, fechaCorta } from './tipos'
+import { type FilaMeta, clp, litros, entero, fechaCorta, esCanal, canalDe } from './tipos'
 
 /**
  * A quién le vendió cada región en la semana/mes elegido, cuál es el cliente
@@ -99,7 +99,9 @@ export function ClientesDelCorte({
     const supabase = createClient()
     const consulta = retail
       ? supabase.rpc('plan_metas_retail_detalle_clientes', { p_desde: desde, p_hasta: hasta })
-      : supabase.rpc('plan_metas_detalle_clientes', { p_user_id: userId, p_desde: desde, p_hasta: hasta })
+      : esCanal(userId)
+        ? supabase.rpc('plan_metas_canal_detalle_clientes', { p_canal: canalDe(userId), p_desde: desde, p_hasta: hasta })
+        : supabase.rpc('plan_metas_detalle_clientes', { p_user_id: userId, p_desde: desde, p_hasta: hasta })
     consulta
       .then(({ data, error: e }) => {
         if (!vivo) return

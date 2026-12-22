@@ -2,7 +2,7 @@ import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { getServerUser } from '@/lib/auth'
 import { createClient } from '@/lib/supabase/server'
-import { TEMPORADA, normalizarFila, normalizarPeriodo, normalizarRetail, type FilaVista } from './tipos'
+import { TEMPORADA, normalizarFila, normalizarPeriodo, normalizarRetail, normalizarMesCanal, type FilaVista } from './tipos'
 import MetasTemporadaClient from './MetasTemporadaClient'
 
 export const dynamic = 'force-dynamic'
@@ -33,7 +33,12 @@ export default async function MetasTemporadaPage() {
   const retail = user.isAdmin
     ? supabase.rpc('plan_metas_retail_aporte', { p_temporada: TEMPORADA })
     : Promise.resolve({ data: null })
-  const [{ data, error }, { data: dataPeriodos }, { data: dataRetail }] = await Promise.all([semanal, mensual, retail])
+  // Historial completo del Ecommerce (desde su primera venta), también sólo gerencia.
+  const historial = user.isAdmin
+    ? supabase.rpc('plan_metas_canal_historial', { p_canal: 'Ecommerce' })
+    : Promise.resolve({ data: null })
+  const [{ data, error }, { data: dataPeriodos }, { data: dataRetail }, { data: dataHistorial }] =
+    await Promise.all([semanal, mensual, retail, historial])
 
   // Fecha de hoy en Chile, calculada una sola vez en el servidor para que el
   // render del cliente no dependa de la zona horaria del teléfono.
@@ -44,6 +49,7 @@ export default async function MetasTemporadaPage() {
       filas={(data ?? []).map(r => normalizarFila(r as FilaVista))}
       periodos={(dataPeriodos ?? []).map(r => normalizarPeriodo(r as FilaVista))}
       retail={user.isAdmin ? ((dataRetail ?? []) as FilaVista[]).map(normalizarRetail) : []}
+      historialEcommerce={((dataHistorial ?? []) as FilaVista[]).map(normalizarMesCanal)}
       esAdmin={user.isAdmin}
       hoy={hoy}
       error={error ? error.message : null}
