@@ -52,8 +52,9 @@ export function categoriaNormalizada(producto: string | null, categoriaProducto:
   return 'Otros'
 }
 
-/** Tours y degustaciones no son producto vendido — mismo criterio que la
- *  función SQL `_excluir_producto` que ya filtra el dashboard de Ventas. */
+/** Tours y degustaciones no son producto vendido. Ojo: la función SQL
+ *  `_excluir_producto` además quita la maquila de todo lo comercial; acá NO,
+ *  porque en Finanzas es plata que sí se factura y se cobra. */
 export function esProductoExcluido(producto: string | null): boolean {
   const p = (producto ?? '').toLowerCase()
   return p.includes('tour') || p.includes('degustaci')

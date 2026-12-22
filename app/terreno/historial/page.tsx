@@ -42,7 +42,7 @@ export default async function HistorialPage() {
       : Promise.resolve({ data: [] }),
     // Historial de ventas por cliente desde tabla ventas (Excel)
     clienteNombres.length
-      ? supabase.from('ventas').select('nombre_fantasia, producto, litros, total_sin_impuesto, fecha_pedido').in('nombre_fantasia', clienteNombres).order('fecha_pedido', { ascending: false })
+      ? supabase.from('ventas').select('nombre_fantasia, producto, litros, total_sin_impuesto, fecha_pedido').eq('producto_excluido', false).in('nombre_fantasia', clienteNombres).order('fecha_pedido', { ascending: false })
       : Promise.resolve({ data: [] }),
   ])
 

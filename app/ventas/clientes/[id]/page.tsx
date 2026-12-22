@@ -50,6 +50,7 @@ export default async function ClienteDetallePage({ params }: { params: Promise<{
     supabase
       .from('ventas')
       .select('fecha_pedido, producto, envase, litros, total_sin_impuesto, pedido, categoria_producto, tipo_venta')
+      .eq('producto_excluido', false)
       .eq('nombre_fantasia', cliente.nombre_fantasia)
       .order('fecha_pedido', { ascending: false })
       .limit(500),

@@ -10,6 +10,7 @@ export async function GET(req: NextRequest) {
     .from('ventas')
     .select('producto, envase, litros, total_sin_impuesto, fecha_pedido')
     .eq('nombre_fantasia', nombre)
+    .eq('producto_excluido', false)
     .order('fecha_pedido', { ascending: false })
     .limit(60)
 

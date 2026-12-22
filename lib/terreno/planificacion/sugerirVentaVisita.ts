@@ -49,6 +49,7 @@ export async function sugerirVinculosDelPlan(supabase: SupabaseClient, planId: s
     const { data: ventasCandidatas } = await supabase
       .from('ventas')
       .select('id, fecha_pedido, total_sin_impuesto')
+      .eq('producto_excluido', false)
       .ilike('nombre_fantasia', visita.cliente_nombre)
       .gte('fecha_pedido', desde)
       .lte('fecha_pedido', hasta)

@@ -38,6 +38,7 @@ export async function GET(req: NextRequest) {
     supabase
       .from('ventas')
       .select('nombre_fantasia, fecha_pedido, total_sin_impuesto, litros')
+      .eq('producto_excluido', false)
       .ilike('nombre_fantasia', `%${termino}%`)
       .order('fecha_pedido', { ascending: false })
       .limit(LIMITE_POR_GRUPO),

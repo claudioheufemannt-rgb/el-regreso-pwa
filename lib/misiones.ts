@@ -36,6 +36,7 @@ export async function calcularVolumen(
       const { data } = await supabase
         .from('ventas')
         .select('nombre_fantasia, litros, pedido, fecha_pedido')
+        .eq('producto_excluido', false)
         .in('nombre_fantasia', sub)
         .order('fecha_pedido', { ascending: false }) // más reciente primero → histórico completo
         .range(offset, offset + 999)

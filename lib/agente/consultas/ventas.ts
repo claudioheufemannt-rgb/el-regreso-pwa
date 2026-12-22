@@ -1,4 +1,5 @@
 import { categoriaNormalizada, esIngresoReal } from '@/lib/administracion/finanzas'
+import { esLineaMaquila } from '@/lib/cobranza'
 import { PARAMETROS } from '../sistema'
 import {
   type Consulta, type ContextoConsulta, enLotes, entero, rango, redondear, terminoSeguro, texto,
@@ -22,7 +23,7 @@ export interface FilaVenta {
 const COLUMNAS = 'id, fecha_pedido, nombre_fantasia, vendedor_actual, localidad, producto, envase, categoria_producto, litros, total_sin_impuesto, pedido'
 
 /** Ventas del rango, ya filtradas con el mismo criterio de ingreso real que
- *  usa Administración (sin mermas/muestras/tours/clientes internos), y con el
+ *  usa Administración (sin mermas/muestras/tours/clientes internos) y sin maquila, y con el
  *  "Empaque y Distribución" de cada pedido repartido entre sus productos (ver
  *  empaque.ts): el neto de cada línea es lo que de verdad paga el cliente por ese
  *  producto y `empaque` dice cuánto de eso vino del ítem de empaque. Totales iguales. */
@@ -45,7 +46,7 @@ export async function traerVentas(ctx: ContextoConsulta, desde: string, hasta: s
     if (error) throw new Error(error.message)
     return (data ?? []) as unknown as FilaVenta[]
   })
-  const filas: LineaConEmpaque<FilaVenta>[] = repartirEmpaque(lotes.flat().filter(esIngresoReal))
+  const filas: LineaConEmpaque<FilaVenta>[] = repartirEmpaque(lotes.flat().filter(f => esIngresoReal(f) && !esLineaMaquila(f.producto ?? '')))
   return { filas, truncado: total > PARAMETROS.maxFilasEscaneadas }
 }
 

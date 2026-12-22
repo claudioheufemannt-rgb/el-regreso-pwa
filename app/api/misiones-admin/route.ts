@@ -58,8 +58,8 @@ export async function GET(req: NextRequest) {
     supabase.from('misiones').select('semana, estado, tipo').gte('semana', sem8ago).lte('semana', semana).order('semana'),
     supabase.from('client_scores').select('nombre, dias_sin_compra, vendedor_actual, ultima_compra, segmento').gt('dias_sin_compra', 30).order('dias_sin_compra', { ascending: false }).limit(20),
     supabase.from('followups').select('id').eq('estado', 'pendiente').gte('fecha_recordatorio', semana).lte('fecha_recordatorio', semanaFin),
-    supabase.from('ventas').select('vendedor_actual, litros, total_sin_impuesto, pedido, localidad, nombre_fantasia').gte('fecha_pedido', semana).lte('fecha_pedido', semanaFin),
-    supabase.from('ventas').select('vendedor_actual, litros, total_sin_impuesto, nombre_fantasia').gte('fecha_pedido', semAnt).lte('fecha_pedido', semAntFin),
+    supabase.from('ventas').select('vendedor_actual, litros, total_sin_impuesto, pedido, localidad, nombre_fantasia').eq('producto_excluido', false).gte('fecha_pedido', semana).lte('fecha_pedido', semanaFin),
+    supabase.from('ventas').select('vendedor_actual, litros, total_sin_impuesto, nombre_fantasia').eq('producto_excluido', false).gte('fecha_pedido', semAnt).lte('fecha_pedido', semAntFin),
     supabase.from('misiones').select('completado_at, estado').gte('semana', sem8ago).lte('semana', semana).not('completado_at', 'is', null),
   ])
 

@@ -56,6 +56,7 @@ export function getUltimaVentasCached(scope: string[]) {
       while (true) {
         const { data } = await supabase.from('ventas')
           .select('nombre_fantasia, fecha_pedido, total_sin_impuesto')
+          .eq('producto_excluido', false)
           .in('vendedor_actual', sc)
           .order('fecha_pedido', { ascending: false })
           .range(off, off + 999)

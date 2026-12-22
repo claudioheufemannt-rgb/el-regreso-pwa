@@ -30,6 +30,7 @@ export default async function ReportesPage() {
       const { data: page } = await supabase
         .from('ventas')
         .select('nombre_fantasia, fecha_pedido')
+        .eq('producto_excluido', false)
         .order('fecha_pedido', { ascending: false })
         .range(offset, offset + 999)
       if (!page || page.length === 0) break

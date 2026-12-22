@@ -38,6 +38,8 @@ export async function getVentasRango(ini: string, fin: string): Promise<VentaRan
     const { data } = await supabase
       .from('ventas')
       .select(COLS)
+      // Sin tours ni maquila: no son venta (ver _excluir_producto en SQL).
+      .eq('producto_excluido', false)
       .gte('fecha_pedido', ini)
       .lte('fecha_pedido', fin)
       .order('fecha_pedido', { ascending: true })

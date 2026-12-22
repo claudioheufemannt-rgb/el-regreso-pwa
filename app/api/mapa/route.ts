@@ -15,6 +15,7 @@ export async function GET(req: NextRequest) {
   let query = supabase
     .from('ventas')
     .select('nombre_fantasia, vendedor_actual, categoria_negocio, localidad, producto, envase, litros, total_sin_impuesto, fecha_pedido, pedido')
+    .eq('producto_excluido', false)
 
   if (fecha) {
     if (fechaFin) {

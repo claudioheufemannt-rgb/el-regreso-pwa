@@ -167,6 +167,7 @@ export async function GET(req: NextRequest) {
     const PAGE = 1000
     while (true) {
       let q = supabase.from('ventas').select(selectFields)
+        .eq('producto_excluido', false)
         .gte('fecha_pedido', fechaIni).lte('fecha_pedido', fechaFin)
       // Vendedor: scope por provincia (su región). Admin: por vendedores consolidados.
       q = provinciasScope
