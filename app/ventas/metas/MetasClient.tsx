@@ -49,7 +49,7 @@ interface VentaRow {
   categoria_producto?: string | null
   producto?: string | null
   envase?: string | null
-  fecha_pedido: string
+  fecha_venta: string
 }
 
 interface ClienteProducto { nombre: string; litros: number; canal: string | null }
@@ -1760,7 +1760,7 @@ export default function MetasClient({
       const grupoNames = vendedorGrupos?.[vendedor]
       const vMes = grupoNames ? ventasMes.filter(v => grupoNames.includes(v.vendedor_actual)) : ventasMes
       const vSem = grupoNames ? ventasSemana.filter(v => grupoNames.includes(v.vendedor_actual)) : ventasSemana
-      const vHoy = vMes.filter(v => v.fecha_pedido === fechaRef)
+      const vHoy = vMes.filter(v => v.fecha_venta === fechaRef)
 
       // Metas solo aplican a Vendedor Planta; los demás grupos no tienen meta propia aún
       const esPlanta = vendedor === 'Vendedor Planta'
@@ -1825,7 +1825,7 @@ export default function MetasClient({
       }).sort((a, b) => b.metaMensual - a.metaMensual)
 
       // Chart data
-      const ventasCrudas = vMes.map(v => ({ fecha: v.fecha_pedido, litros: v.litros }))
+      const ventasCrudas = vMes.map(v => ({ fecha: v.fecha_venta, litros: v.litros }))
       const barDataSemana = buildBarData(dhSem, ventasCrudas, fechaRef)
       const pacingDataMes = buildPacingData(dhMes, metaMesTotal, ventasCrudas, fechaRef)
 
@@ -1877,7 +1877,7 @@ export default function MetasClient({
       const monto  = v.total_sin_impuesto ?? 0
       e.litros += litros
       e.monto  += monto
-      if (v.fecha_pedido) e.fechas.add(v.fecha_pedido)
+      if (v.fecha_venta) e.fechas.add(v.fecha_venta)
       const prod   = (v.producto ?? '').trim() || 'Sin nombre'
       const cat    = (v.categoria_producto ?? '').trim() || 'Sin categoría'
       const envase = (v.envase ?? '').trim() || null

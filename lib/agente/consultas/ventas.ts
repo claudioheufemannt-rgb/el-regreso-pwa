@@ -10,6 +10,8 @@ import { repartirEmpaque, type LineaConEmpaque } from './empaque'
 export interface FilaVenta {
   id: number
   fecha_pedido: string
+  /** Día en que cuenta la venta (entrega, o período en curso si está pendiente). */
+  fecha_venta: string
   nombre_fantasia: string | null
   vendedor_actual: string | null
   localidad: string | null
@@ -21,19 +23,24 @@ export interface FilaVenta {
   pedido: string | null
 }
 
-const COLUMNAS = 'id, fecha_pedido, nombre_fantasia, vendedor_actual, localidad, producto, envase, categoria_producto, litros, total_sin_impuesto, pedido'
+const COLUMNAS = 'id, fecha_pedido, fecha_venta, nombre_fantasia, vendedor_actual, localidad, producto, envase, categoria_producto, litros, total_sin_impuesto, pedido'
 
 /** Ventas del rango, ya filtradas con el mismo criterio de ingreso real que
  *  usa Administración (sin mermas/muestras/tours/clientes internos) y sin maquila, y con el
  *  "Empaque y Distribución" de cada pedido repartido entre sus productos (ver
  *  empaque.ts): el neto de cada línea es lo que de verdad paga el cliente por ese
- *  producto y `empaque` dice cuánto de eso vino del ítem de empaque. Totales iguales. */
-export async function traerVentas(ctx: ContextoConsulta, desde: string, hasta: string, filtro: { cliente?: string; vendedor?: string } = {}) {
+ *  producto y `empaque` dice cuánto de eso vino del ítem de empaque. Totales iguales.
+ *
+ *  El rango es por fecha de VENTA, la misma regla de /ventas: lo entregado cuenta cuando se
+ *  entrega y lo pendiente en el período en curso. Para hábitos de compra (cada cuánto pide)
+ *  se usa `por: 'pedido'`. */
+export async function traerVentas(ctx: ContextoConsulta, desde: string, hasta: string, filtro: { cliente?: string; vendedor?: string; por?: 'venta' | 'pedido' } = {}) {
+  const columnaFecha = filtro.por === 'pedido' ? 'fecha_pedido' : 'fecha_venta'
   // Una cartera puede venir del ERP con varios nombres ("Los Lagos" y "Marion"): se piden todos.
   const cartera = carteraBuscada(filtro.vendedor)
   const base = (columnas: string, opciones?: { count: 'exact'; head: true }) => {
     let q = ctx.admin.from('ventas').select(columnas, opciones)
-      .gte('fecha_pedido', desde).lte('fecha_pedido', hasta)
+      .gte(columnaFecha, desde).lte(columnaFecha, hasta)
     if (filtro.cliente) q = q.ilike('nombre_fantasia', `%${filtro.cliente}%`)
     if (cartera) q = q.in('vendedor_actual', nombresErpDe(cartera))
     else if (filtro.vendedor) q = q.ilike('vendedor_actual', `%${filtro.vendedor}%`)
@@ -91,7 +98,7 @@ export const comprasCliente: Consulta = {
         const prod = productos.get(f.producto ?? '(sin producto)') ?? { neto: 0, litros: 0, empaque: 0 }
         prod.neto += neto(f); prod.litros += litros(f); prod.empaque += f.empaque
         productos.set(f.producto ?? '(sin producto)', prod)
-        const mes = f.fecha_pedido.slice(0, 7)
+        const mes = f.fecha_venta.slice(0, 7)
         meses.set(mes, (meses.get(mes) ?? 0) + neto(f))
       }
       const ultimos = [...pedidos.values()].sort((a, b) => b.fecha.localeCompare(a.fecha))
@@ -168,7 +175,7 @@ export const ventasResumen: Consulta = {
   nombre: 'ventas_resumen',
   descripcion:
     'Ventas NETAS CLP y litros de un período, agrupadas por mes, producto, producto_envase (ej. Aguas Blancas · Lata 473 ml), categoría, vendedor o localidad; opcionalmente de un vendedor. ' +
-    'Por producto trae precio_litro (neto con empaque ÷ litros) y de_eso_empaque. Incluye clientes_distintos y pedidos_distintos.',
+    'Por producto trae precio_litro (neto con empaque ÷ litros) y de_eso_empaque. Incluye clientes_distintos y pedidos_distintos. La venta cuenta cuando se entrega; lo pendiente, en el período en curso.',
   parametros: [
     { nombre: 'desde', tipo: 'string', descripcion: 'Fecha inicial YYYY-MM-DD. Por defecto 90 días atrás.' },
     { nombre: 'hasta', tipo: 'string', descripcion: 'Fecha final YYYY-MM-DD. Por defecto hoy.' },
@@ -187,7 +194,7 @@ export const ventasResumen: Consulta = {
 
     const porProducto = dim === 'producto' || dim === 'producto_envase' || dim === 'categoria'
     const clave = (f: FilaVenta): string => {
-      if (dim === 'mes') return f.fecha_pedido.slice(0, 7)
+      if (dim === 'mes') return f.fecha_venta.slice(0, 7)
       if (dim === 'producto') return f.producto ?? '(sin producto)'
       if (dim === 'producto_envase') return `${f.producto ?? '(sin producto)'} · ${f.envase ?? 'sin envase'}`
       if (dim === 'categoria') return categoriaNormalizada(f.producto, f.categoria_producto)

@@ -23,7 +23,7 @@ export const frecuenciaCompraCliente: Consulta = {
     const cliente = texto(args.cliente) && terminoSeguro(texto(args.cliente)!)
     if (!cliente) return { error: 'Falta el nombre del cliente.' }
     const { desde, hasta } = rango(args, ctx.hoyISO, 365)
-    const { filas, truncado } = await traerVentas(ctx, desde, hasta, { cliente })
+    const { filas, truncado } = await traerVentas(ctx, desde, hasta, { cliente, por: 'pedido' })
 
     // Una "compra" = un día con venta al cliente (varias líneas/pedidos el mismo día cuentan una vez).
     const porCliente = new Map<string, Map<string, number>>()
@@ -86,7 +86,7 @@ export const clientesInactivos: Consulta = {
     const limite = entero(args.limite, 15, 1, 30)
     const desde = sumarDiasISO(ctx.hoyISO, -ventana)
     const corte = sumarDiasISO(ctx.hoyISO, -dias)
-    const { filas, truncado } = await traerVentas(ctx, desde, ctx.hoyISO)
+    const { filas, truncado } = await traerVentas(ctx, desde, ctx.hoyISO, { por: 'pedido' })
 
     const acc = new Map<string, { fechas: Set<string>; neto: number; vendedor: string | null; fechaVendedor: string }>()
     for (const f of filas) {

@@ -290,7 +290,9 @@ function BarraIndicador({ it, alto }: { it: Indicador; alto: number }) {
 /**
  * La venta de Metas cuenta el pedido completo aunque no se haya entregado:
  * la entrega ya es responsabilidad de logística, no del vendedor (Claudio,
- * 21-oct-2026). Esta línea lo hace visible para que no parezca que falta venta.
+ * 21-oct-2026). Lo pendiente suma en el período en curso y, al entregarse, queda
+ * en el período de la entrega (28-dic-2026, fn_fecha_venta en SQL). Esta línea lo
+ * hace visible para que no parezca que falta venta.
  */
 export function PorEntregar({ monto, className = '' }: { monto: number; className?: string }) {
   if (Math.round(monto) <= 0) return null

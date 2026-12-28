@@ -54,6 +54,7 @@ export const AREAS: AreaMapa[] = [
     cruces: [
       'ventas.nombre_fantasia = clientes.nombre_fantasia (coincide ~99,8%) para traer ficha, vendedor de cartera o plazo.',
       'Pedidos = count(distinct pedido); nunca count(*) (cuenta líneas).',
+      'CUÁNTO SE VENDIÓ en un período = filtrar y agrupar por fn_fecha_venta(fecha_pedido, fecha_entrega, entrega_informada): lo entregado cuenta el día de entrega y lo pendiente en el período en curso (24→23). fecha_pedido sólo para cuándo o cada cuánto pide un cliente.',
       'Pendientes de entrega: where not entregado (agrupar por pedido, nombre_fantasia, fecha_entrega_estimada).',
     ],
     trampas: [

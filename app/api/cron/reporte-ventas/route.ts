@@ -4,7 +4,7 @@ import { createServerClient } from '@supabase/ssr'
 import { createClient as createSbClient } from '@supabase/supabase-js'
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from '@/lib/supabase/config'
 import { getServerUser } from '@/lib/auth'
-import { nombreCorto, vendedorCanonico } from '@/lib/types'
+import { nombreCorto, vendedorCanonico, VENDEDORES_AREA_VENTAS_ERP } from '@/lib/types'
 
 // Cron: lunes 13:00 UTC = 9:00 Chile (invierno UTC-4). En verano (UTC-3) llega 10:00.
 // Plan Hobby solo permite 1 disparo diario; al pasar a Pro se puede afinar a "0 12,13".
@@ -58,12 +58,16 @@ export async function GET(req: Request) {
   const prevSun = new Date(prevMon); prevSun.setDate(prevMon.getDate() + 6)
   const ini = ymd(lastMon), fin = ymd(lastSun), iniP = ymd(prevMon), finP = ymd(prevSun)
 
+  const comoVentas = { p_vendedor: null, p_provincias: null, p_por_entrega: false, p_vendedores: VENDEDORES_AREA_VENTAS_ERP }
+
   // Datos en paralelo
   const [
     aggSemana, aggPrev, misionesSemana, riesgo, volBaja, crossSell, cohortes, adminsRes,
   ] = await Promise.all([
-    supabase.rpc('ventas_agg_periodo', { p_ini: ini, p_fin: fin, p_vendedor: null }),
-    supabase.rpc('ventas_agg_periodo', { p_ini: iniP, p_fin: finP, p_vendedor: null }),
+    // Todos los parámetros a propósito: hay varias versiones de esta función y con
+    // menos la API no sabe cuál usar. Mismos criterios que /ventas.
+    supabase.rpc('ventas_agg_periodo', { p_ini: ini, p_fin: fin, ...comoVentas }),
+    supabase.rpc('ventas_agg_periodo', { p_ini: iniP, p_fin: finP, ...comoVentas }),
     supabase.from('misiones').select('vendedor, estado, resultado_litros').eq('semana', ini),
     supabase.rpc('get_pending_call_alerts', { p_vendedor: null, p_nivel_minimo: 'critico' }),
     supabase.rpc('get_clientes_volumen_baja', { p_vendedor: null, p_umbral: 0.25 }),

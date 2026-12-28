@@ -49,8 +49,8 @@ const C = {
 const fL = (n: number) => `${n.toLocaleString('es-CL', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} L`
 
 /* Entregado vs. por entregar según el criterio del rango (`porEntrega`):
- * - porEntrega=false (por fecha de pedido, el criterio desde 17-nov-2026 —
- *   "si el pedido sale como pendiente igual lo sumes"): `base` YA es el total
+ * - porEntrega=false (el criterio vigente: lo entregado en el período más lo
+ *   pendiente en el período en curso, ver hoyData.ts): `base` YA es el total
  *   con pendientes y `pend` es una parte de él.
  * - porEntrega=true (criterio anterior, sólo lo entregado): `base` es lo
  *   entregado y `pend` va aparte, se suma para el total. */
@@ -528,7 +528,7 @@ function SheetDetalle({ tipo, envaseBucket, categoria, origenPedidos, porEntrega
     : tipoActivo === 'envase' ? `Productos · ${envaseBucket}`
     : tipoActivo === 'productos' && categoria ? `Productos · ${categoria}`
     : tipoActivo === 'pedidos-periodo' ? 'Pedidos del período'
-    : tipoActivo === 'pedidos-origen' ? (origenPedidos === 'backlog' ? 'Pedidos de backlog anterior' : 'Pedidos tomados este período')
+    : tipoActivo === 'pedidos-origen' ? (origenPedidos === 'backlog' ? 'Pedidos tomados antes del período' : 'Pedidos tomados en el período')
     : esProd ? 'Productos vendidos'
     : tipoActivo === 'clientes-por-entregar' ? 'Clientes con venta por entregar' : 'Clientes que compraron'
 
@@ -631,7 +631,7 @@ function SheetDetalle({ tipo, envaseBucket, categoria, origenPedidos, porEntrega
             <div style={{ marginTop: 12, background: C.card, border: `1px solid ${C.line}`, borderRadius: 14, padding: isDesktop ? '16px 18px' : '12px 14px' }}>
               <div style={{ display: 'flex', gap: isDesktop ? 28 : 16, flexWrap: 'wrap' }}>
                 {/* Desde 17-nov-2026 `totales.litros` ya es el TOTAL (pendientes
-                    incluidos, por fecha de pedido); lo entregado es la resta. */}
+                    incluidos); lo entregado es la resta. */}
                 <div style={{ minWidth: 0 }}>
                   <p style={{ fontSize: 12, color: C.green, fontWeight: 700, letterSpacing: '0.02em' }}>ENTREGADO</p>
                   <p style={{ fontSize: isDesktop ? 30 : 22, fontWeight: 800, color: C.green, letterSpacing: '-0.5px', whiteSpace: 'nowrap', lineHeight: 1.15 }}>{fL(soloEntregado(totales.litros, totales.litrosPorEntregar, porEntrega))}</p>
@@ -2137,7 +2137,7 @@ export default function VentasHoyClient({ data, veComision = false, veComisionVe
                     </p>
                   </div>
                   <div style={{ flex: '1 1 130px', minWidth: 0 }}>
-                    {/* Por fecha de pedido el número grande de arriba YA es el
+                    {/* Con porEntrega=false el número grande de arriba YA es el
                         total con pendientes: acá se muestra lo entregado. */}
                     <p style={{ fontSize: 12, color: '#94A3B8', marginBottom: 4, whiteSpace: 'nowrap' }}>{d.porEntrega ? 'Total' : 'Entregado'}</p>
                     <p style={{ fontSize: isDesktop ? 34 : 28, fontWeight: 800, letterSpacing: '-1px', lineHeight: 1, color: d.porEntrega ? undefined : '#34D399' }}>
@@ -2398,10 +2398,11 @@ export default function VentasHoyClient({ data, veComision = false, veComisionVe
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: isDesktop ? 20 : 14, minWidth: 0 }}>
 
-        {/* De dónde viene lo entregado este período (decisión de Claudio,
-            27-jul): el período lo define la fecha de ENTREGA — sin importar
-            cuándo se tomó el pedido, si el ERP lo marcó entregado en este
-            rango, cuenta para este período. Por eso esta tarjeta usa la
+        {/* De dónde viene la venta de este período (decisión de Claudio,
+            27-jul, reafirmada 28-dic-2026): el período lo define la fecha de
+            ENTREGA — sin importar cuándo se tomó el pedido, si el ERP lo
+            marcó entregado en este rango, cuenta para este período (y lo
+            pendiente cuenta en el período en curso). Por eso esta tarjeta usa la
             MISMA población que "Litros vendidos" de arriba (litrosTotal
             calza exacto con actual.litros) y sólo la reparte según si el
             pedido se tomó antes de este período (backlog que se puso al
@@ -2414,11 +2415,10 @@ export default function VentasHoyClient({ data, veComision = false, veComisionVe
           return (
             <div style={{ background: C.card, borderRadius: 16, border: `1px solid ${C.line}`, padding: 16 }}>
               <div style={{ marginBottom: 12 }}>
-                <p style={{ fontSize: 12, fontWeight: 700, color: C.text, letterSpacing: '0.04em' }}>DE DÓNDE VIENE LO ENTREGADO</p>
+                <p style={{ fontSize: 12, fontWeight: 700, color: C.text, letterSpacing: '0.04em' }}>DE DÓNDE VIENE LA VENTA</p>
                 <p style={{ fontSize: 11, color: C.muted, marginTop: 3, lineHeight: 1.45 }}>
-                  Estos {fL(litrosTotal)} son los mismos de &quot;Litros vendidos&quot; arriba
-                  —el período lo define la fecha de entrega—, repartidos según si el
-                  pedido se tomó antes de este período o dentro de él.
+                  La venta cuenta cuando se entrega. Acá están los mismos {fL(litrosTotal)} de
+                  arriba, separados según cuándo se tomó el pedido.
                 </p>
               </div>
 
@@ -2434,7 +2434,7 @@ export default function VentasHoyClient({ data, veComision = false, veComisionVe
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: 7, marginBottom: 7 }}>
                     <Truck size={15} color={C.amber} />
-                    <span style={{ fontSize: 12, fontWeight: 600, color: C.text }}>De backlog anterior</span>
+                    <span style={{ fontSize: 12, fontWeight: 600, color: C.text }}>De pedidos anteriores</span>
                     <ChevronRight size={14} color={C.faint} style={{ marginLeft: 'auto', flexShrink: 0 }} />
                   </div>
                   <p style={{ fontSize: 20, fontWeight: 800, color: C.amber, letterSpacing: '-0.5px', lineHeight: 1.1 }}>

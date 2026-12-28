@@ -88,8 +88,7 @@ export default function MiComision({ desde, hasta, nombrePeriodo, isDesktop = fa
 
   const { resumen, porEntregar } = data
   const proyeccion = proyectarAlCierre(resumen.variableTotal, desde, hasta)
-  // Desde 17-nov-2026 lo pendiente YA suma a la comisión (cuenta por fecha
-  // de pedido): no hay "pipeline" extra que proyectar encima — sería contarlo
+  // Lo pendiente YA suma a la comisión del período en curso: no hay "pipeline" extra que proyectar encima — sería contarlo
   // dos veces. `porEntregar` queda sólo como desglose informativo.
   const comisionPipeline = 0
   const totalConPipeline = resumen.variableTotal
@@ -148,8 +147,8 @@ export default function MiComision({ desde, hasta, nombrePeriodo, isDesktop = fa
         <div style={{ height: 1, background: 'rgba(255,255,255,.1)', margin: isDesktop ? '18px 0 16px' : '14px 0 12px' }} />
 
         {/* Vendido vs por entregar — pedido de Claudio (17-nov-2026): la
-            comisión se calcula sobre lo VENDIDO por fecha de pedido, esté
-            entregado o pendiente. "Por entregar" es la parte de eso que aún
+            comisión se calcula sobre lo entregado en el período más lo
+            pendiente (que cuenta en el período en curso). "Por entregar" es la parte de eso que aún
             no se despacha (ya cuenta, se muestra para hacerle seguimiento).
             En desktop las 4 cifras (entregado, por entregar, comisión, bonos)
             van en UNA sola fila de 4 columnas — antes eran dos filas de 2,
@@ -509,7 +508,7 @@ function Resumen({ resumen, cartera, porCategoria }: {
         )}
         <p style={nota}>
           El 1% se calcula sobre TODA la venta neta del período (cláusula novena),
-          por fecha de pedido: los pedidos pendientes de entrega también cuentan. La deuda vencida no descuenta de tu comisión — queda marcada arriba
+          contando cada pedido en el período en que se entrega; los pendientes suman en el período en curso. La deuda vencida no descuenta de tu comisión — queda marcada arriba
           sólo como alerta para que la gestiones con esos clientes.
         </p>
       </Bloque>

@@ -68,9 +68,9 @@ export default function MiComisionVendedor({ desde, hasta, nombrePeriodo, vended
 
   const { resumen, porEntregar } = data
   const proyeccion = proyectarAlCierre(resumen.variableTotal, desde, hasta)
-  // Desde 17-nov-2026 los pedidos pendientes de entrega YA suman a la
-  // comisión (cuenta por fecha de pedido, ver
-  // supabase/migrations/pendientes_suman_por_fecha_pedido.sql): no hay
+  // Los pedidos pendientes de entrega YA suman a la comisión del período en
+  // curso; lo entregado cuenta en el período en que se entregó (ver
+  // supabase/migrations/venta_cuenta_por_fecha_de_entrega.sql): no hay
   // "pipeline" extra que proyectar encima, sería contarlo dos veces.
   const comisionPipeline = 0
   const totalConPipeline = resumen.variableTotal
@@ -301,8 +301,8 @@ function Resumen({ resumen, cartera }: { resumen: ResumenComisionVendedor; carte
         <Linea label="Interacciones registradas" valor={String(cartera.interacciones)} />
         <p style={nota}>
           {fComision(BONO_RETENCION.monto)} si al menos el {BONO_RETENCION.minimoPct}% de la
-          cartera está activa (≥2 interacciones + ≥1 pedido en el período,
-          tomado dentro del período, entregado o no). Las interacciones salen de las visitas en Terreno.
+          cartera está activa (≥2 interacciones + ≥1 pedido que cuente en el
+          período: entregado en él, o pendiente si es el período en curso). Las interacciones salen de las visitas en Terreno.
         </p>
       </Bloque>
 

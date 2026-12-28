@@ -93,9 +93,8 @@ export async function GET(req: Request) {
     interacciones: Number(filaCartera.interacciones ?? 0),
   }
 
-  // Sólo informativo — "lo que podrías tener" cuando se despache. La
-  // comisión NUNCA se calcula sobre esto (pedido explícito de Claudio: la
-  // base siempre es lo entregado, ver comisiona_gerente_por_entregar.sql).
+  // Sólo informativo: qué parte de la venta comisionada sigue sin despachar.
+  // YA está dentro de la base del 1%, no se suma encima.
   const filaPorEntregar = ((rPorEntregar.data ?? []) as Record<string, unknown>[])[0] ?? {}
   const porEntregar: PorEntregarComision = {
     ventaNeta: Number(filaPorEntregar.venta_neta ?? 0),

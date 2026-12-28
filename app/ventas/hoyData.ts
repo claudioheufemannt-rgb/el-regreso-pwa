@@ -30,13 +30,18 @@ export const PERIODOS_VISIBLES = 4
 /** Desde esta fecha `fecha_entrega` es confiable (ver nota extensa más abajo). */
 export const ENTREGA_CONFIABLE_DESDE = '2026-05-24'
 /**
- * Pedido de Claudio (17-nov-2026): "si el pedido sale como pendiente igual lo
- * sumes". La venta cuenta por FECHA DE PEDIDO, entregada o no, en todo
- * /ventas (y en comisión, ver supabase/migrations/pendientes_suman_por_fecha_pedido.sql).
- * Con esto `litros`/`revenue`/`pedidos` YA incluyen lo pendiente, y
- * `litrosPorEntregar`/`revenuePorEntregar` son la PARTE de ese total que aún
- * no se despacha — informativo, nunca se suma encima.
- * Volver a `true` restaura el criterio anterior (sólo lo entregado).
+ * LA VENTA CUENTA CUANDO SE ENTREGA (Claudio, 28-dic-2026: "Sí, en todo"),
+ * igual en Ventas, Metas y Comisión:
+ *   · entregado → en el período en que se entregó, sin importar cuándo se pidió;
+ *   · pendiente → en el período EN CURSO, hasta que se entregue.
+ * La regla vive en un solo lugar, en SQL: `fn_fecha_venta` / `fn_en_periodo`
+ * (supabase/migrations/venta_cuenta_por_fecha_de_entrega.sql), y es lo que
+ * aplican los RPC con `p_por_entrega=false`.
+ *
+ * Por eso esto queda en `false`: `litros`/`revenue`/`pedidos` YA incluyen lo
+ * pendiente, y `litrosPorEntregar`/`revenuePorEntregar` son la PARTE de ese
+ * total que aún no se despacha — informativo, nunca se suma encima.
+ * Con `true` la app mostraría sólo lo entregado y lo pendiente aparte.
  */
 export const CONTAR_SOLO_ENTREGADO = false
 export const porEntregaPeriodo = (fechaFin: string) => CONTAR_SOLO_ENTREGADO && fechaFin >= ENTREGA_CONFIABLE_DESDE
@@ -343,7 +348,7 @@ export async function calcularUnRango(
     // Serie acotada a este rango — antes se pedía una serie ANCHA compartida
     // (desde el 1-ene) y se recortaba en memoria; acá alcanza con pedir
     // exactamente la ventana que este rango necesita. Mismo criterio
-    // (fecha_pedido, p_por_entrega=false) que usaba el recorte de la serie
+    // (p_por_entrega=false) que usaba el recorte de la serie
     // ancha, así que el resultado es idéntico fila por fila.
     supabase.rpc('ventas_serie_diaria', { p_ini: actual.desde, p_fin: actual.hasta, p_provincias: p_prov, p_por_entrega: false, p_vendedores: p_vend }),
   ])

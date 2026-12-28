@@ -83,7 +83,7 @@ pantalla completa en `/administracion/agente` (con pestañas Chat · Memoria · 
   - `pedido_sugerido_cliente`: qué ofrecer, desde `get_pedido_sugerido`.
   - `cobranza_vendedor`: facturas impagas con su vencimiento, desde la RPC `cobranza_facturas_impagas`.
   - `clientes_volumen_baja` y `venta_cruzada`: desde `get_clientes_volumen_baja` y `get_cross_sell`.
-  - `avance_metas`: litros entregados del período que contiene hoy, contra los mismos días del anterior. Las metas solo están cargadas hasta julio 2026, y por canal.
+  - `avance_metas`: litros del período que contiene hoy (entregados + pendientes, por `fecha_venta`), contra los mismos días del anterior. Las metas solo están cargadas hasta julio 2026, y por canal.
   - `barriles_en_clientes`: desde `barriles_clientes`.
   - `quiebre_stock`: la cobertura de `stock_actual` contra el próximo lote de `plan_produccion`.
 

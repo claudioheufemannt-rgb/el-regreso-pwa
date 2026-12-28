@@ -3,7 +3,7 @@ import { createClient } from '@/lib/supabase/server'
 import { getServerUser } from '@/lib/auth'
 import { provinciasDeRegion } from '@/lib/regiones'
 import { VENDEDORES_AREA_VENTAS_ERP } from '@/lib/types'
-// Mismo criterio que /ventas: por fecha de pedido, pendientes incluidos.
+// Mismo criterio que /ventas: lo entregado en el período + lo pendiente en el vigente.
 import { porEntregaPeriodo } from '@/app/ventas/hoyData'
 
 export const dynamic = 'force-dynamic'

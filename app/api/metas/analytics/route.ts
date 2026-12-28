@@ -29,7 +29,7 @@ interface VentaAPI {
   litros: number | null
   total_sin_impuesto: number | null
   nombre_fantasia: string | null
-  fecha_pedido: string | null
+  fecha_venta: string | null
   categoria_producto: string | null
   producto: string | null
   envase: string | null
@@ -159,7 +159,7 @@ export async function GET(req: NextRequest) {
   const metasArr = todasMetas ?? []
 
   // ── Ventas en el rango ───────────────────────────────────────────────────────
-  const selectFields = 'vendedor_actual, categoria_negocio, litros, total_sin_impuesto, nombre_fantasia, fecha_pedido, categoria_producto, producto, envase'
+  const selectFields = 'vendedor_actual, categoria_negocio, litros, total_sin_impuesto, nombre_fantasia, fecha_venta, categoria_producto, producto, envase'
 
   async function fetchVentasPaginado(fechaIni: string, fechaFin: string): Promise<VentaAPI[]> {
     const rows: VentaAPI[] = []
@@ -168,13 +168,13 @@ export async function GET(req: NextRequest) {
     while (true) {
       let q = supabase.from('ventas').select(selectFields)
         .eq('producto_excluido', false)
-        .gte('fecha_pedido', fechaIni).lte('fecha_pedido', fechaFin)
+        .gte('fecha_venta', fechaIni).lte('fecha_venta', fechaFin)
       // Vendedor: scope por provincia (su región). Admin: por vendedores consolidados.
       q = provinciasScope
         ? q.in('provincia', provinciasScope)
         : q.in('vendedor_actual', TODOS_VENDEDORES)
       const { data } = await q
-        .order('fecha_pedido', { ascending: true })
+        .order('id', { ascending: true })
         .range(offset, offset + PAGE - 1)
       if (!data || data.length === 0) break
       rows.push(...(data as VentaAPI[]))
@@ -242,8 +242,8 @@ export async function GET(req: NextRequest) {
     }).sort((a, b) => b.metaMensual - a.metaMensual)
 
     const ventasDiariasRaw = vV
-      .filter(v => v.fecha_pedido)
-      .map(v => ({ fecha: v.fecha_pedido as string, litros: v.litros ?? 0 }))
+      .filter(v => v.fecha_venta)
+      .map(v => ({ fecha: v.fecha_venta as string, litros: v.litros ?? 0 }))
 
     return {
       vendedor,
@@ -288,7 +288,7 @@ export async function GET(req: NextRequest) {
     const monto  = v.total_sin_impuesto ?? 0
     e.litros += litros
     e.monto  += monto
-    if (v.fecha_pedido) e.fechas.add(v.fecha_pedido)
+    if (v.fecha_venta) e.fechas.add(v.fecha_venta)
 
     // Clave: producto + envase para distinguir presentaciones
     const prod   = (v.producto ?? '').trim() || 'Sin nombre'

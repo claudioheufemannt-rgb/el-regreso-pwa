@@ -127,8 +127,8 @@ export interface CarteraComision {
 }
 
 /**
- * Pedidos tomados por el equipo en el período aún sin despachar — desglose
- * informativo. Desde 17-nov-2026 YA están dentro de `ventaNeta` y de la
+ * Pedidos del equipo aún sin despachar (cuentan en el período en curso) —
+ * desglose informativo. Desde 17-nov-2026 YA están dentro de `ventaNeta` y de la
  * comisión (pedido de Claudio: "si el pedido sale como pendiente igual lo
  * sumes"; antes la comisión sólo contaba lo entregado).
  */
@@ -139,8 +139,8 @@ export interface PorEntregarComision {
 }
 
 export interface ResumenComision {
-  /** Venta neta del equipo en el período por fecha de pedido (entregada +
-   *  pendiente, desde 17-nov-2026) — base del 1% (cláusula
+  /** Venta neta del equipo en el período: lo entregado en él + lo pendiente si
+   *  es el período en curso (desde 28-dic-2026) — base del 1% (cláusula
    *  novena: "venta neta"), sin descontar por deuda vencida del cliente.
    *  Corrección 2026-08-06: la primera versión sólo comisionaba la venta de
    *  clientes sin deuda vencida ($50.168 sobre $10,86M en vez de $109.103);

@@ -227,7 +227,7 @@ export default function ExploradorProductos({ periodos }: { periodos: PeriodoLig
     : listaPeriodos.find(p => p.key === periodoKey) ?? listaPeriodos[0]
 
   // Cada rango ya pedido queda guardado: volver a una semana vista es instantáneo.
-  const [cargados, setCargados] = useState<Record<string, { porEntrega: boolean; filas: Fila[] }>>({})
+  const [cargados, setCargados] = useState<Record<string, { filas: Fila[] }>>({})
   const [errores, setErrores] = useState<Record<string, string>>({})
   const [reintento, setReintento] = useState(0)
 
@@ -244,7 +244,6 @@ export default function ExploradorProductos({ periodos }: { periodos: PeriodoLig
   const hasta = rango?.hasta ?? ''
   const claveRango = `${desde}|${hasta}`
   const filas = cargados[claveRango]?.filas ?? null
-  const porEntrega = cargados[claveRango]?.porEntrega ?? true
   const error = filas ? null : (errores[claveRango] ?? null)
 
   // Rangos con un pedido en vuelo: evita pedir dos veces el mismo cuando otro
@@ -258,7 +257,7 @@ export default function ExploradorProductos({ periodos }: { periodos: PeriodoLig
     enCurso.current.add(k)
     fetch(`/api/ventas/productos-vendidos?desde=${desde}&hasta=${hasta}`)
       .then(r => r.ok ? r.json() : r.json().then(j => Promise.reject(j.error ?? 'Error')))
-      .then((d: { porEntrega: boolean; filas: FilaApi[] }) => {
+      .then((d: { filas: FilaApi[] }) => {
         const enriquecidas: Fila[] = (d.filas ?? []).map(f => {
           const vend = dspVendedor(vendedorCanonico(f.vendedor))
           const reg = regionDeProvincia(f.provincia) ?? 'Otra región'
@@ -271,7 +270,7 @@ export default function ExploradorProductos({ periodos }: { periodos: PeriodoLig
           }
         })
         // Se guarda aunque el usuario ya haya cambiado de semana: sirve si vuelve.
-        setCargados(prev => ({ ...prev, [k]: { porEntrega: d.porEntrega, filas: enriquecidas } }))
+        setCargados(prev => ({ ...prev, [k]: { filas: enriquecidas } }))
       })
       .catch(e => { setErrores(prev => ({ ...prev, [k]: String(e) })) })
       .finally(() => { enCurso.current.delete(k) })
@@ -443,7 +442,7 @@ export default function ExploradorProductos({ periodos }: { periodos: PeriodoLig
             <Kpi label="LOCALES" valor={fNum(totales.clientes)} />
           </div>
           <p style={{ fontSize: 10.5, color: C.faint, marginTop: -4 }}>
-            {fDia(desde)} – {fDia(hasta)} · por fecha de {porEntrega ? 'entrega' : 'pedido'} · neto sin IVA
+            {fDia(desde)} – {fDia(hasta)} · por fecha de entrega, con lo pendiente · neto sin IVA
           </p>
 
           <Segmento<Vista> valor={vista} onChange={setVista} opciones={[

@@ -44,7 +44,7 @@ export interface VendedorRango {
   litrosPrev: number
   /** Litros del mismo vendedor en el mismo tramo de fechas, un año antes. */
   litrosPrevAnio: number
-  /** Litros de pedidos del período aún sin despachar (por fecha de pedido, no de entrega) */
+  /** Litros aún sin despachar; cuentan en el período en curso y ya están dentro de `litros` */
   litrosPorEntregar: number
   revenuePorEntregar: number
 }

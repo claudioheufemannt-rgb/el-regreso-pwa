@@ -204,7 +204,7 @@ export const avanceMetas: Consulta = {
       const acc = new Map<string, number>()
       for (let offset = 0; ; offset += 1000) {
         const { data, error } = await ctx.admin.from('ventas').select('vendedor_actual, litros')
-          .gte('fecha_entrega', desde).lte('fecha_entrega', hasta).eq('entrega_informada', true)
+          .gte('fecha_venta', desde).lte('fecha_venta', hasta)
           .eq('cliente_excluido', false).eq('producto_excluido', false)
           .range(offset, offset + 999)
         if (error) throw new Error(error.message)
@@ -238,7 +238,7 @@ export const avanceMetas: Consulta = {
       metas: metas.length
         ? metas.map(m => ({ responsable: m.vendedor, canal: m.categoria_negocio, meta_litros: Number(m.meta_litros) }))
         : 'No hay metas cargadas para este período (las últimas son de julio 2026 y por canal, no por vendedor). Dilo y muestra el avance real.',
-      nota: 'Litros entregados (fecha de entrega), sin cuentas internas.',
+      nota: 'Litros entregados en el período más los pedidos pendientes de entrega (cuentan en el período en curso), sin cuentas internas.',
       ...notaAlcance(ctx),
     }
   },
