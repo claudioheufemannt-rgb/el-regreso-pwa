@@ -36,7 +36,7 @@ export interface AreaMapa {
 export const LLAVES = [
   'Cliente: nombre_fantasia (texto) es la llave central: clientes, ventas, deudores, deudores_historial, cobros_erp.cliente, barriles_*, client_scores, mv_clientes_estado, misiones, predicciones_compra. clientes.id (número) sólo lo usan visitas_terreno.cliente_erp_id y cotizaciones.',
   'Producto: texto igual en ventas.producto, forecast_produccion.clave, stock_seguridad.producto, plan_produccion.producto y recetas.producto; stock_productos lo escribe distinto ("Fisura (Porter)", "Lata (473 ml) de Fisura Porter") → para stock usar la herramienta stock_actual, no un cruce a mano.',
-  'Vendedor: texto con el nombre (ventas.vendedor_actual, clientes.vendedor, deudores.vendedor, misiones.vendedor); a veces viene como correo → filtrar con ilike por el apellido. En terreno es vendedor_id (uuid) y los nombres de usuarios están bloqueados.',
+  'Vendedor: texto con el nombre (ventas.vendedor_actual, clientes.vendedor, deudores.vendedor, misiones.vendedor); a veces viene como correo → filtrar con ilike por el apellido. La cartera Región de los Lagos (Marion Meza) viene con DOS nombres, "Los Lagos" y "Marion": es la misma vendedora, sumar SIEMPRE ambos (vendedor_actual in (\'Los Lagos\',\'Marion\',\'Marion Meza\')). En terreno es vendedor_id (uuid) y los nombres de usuarios están bloqueados.',
   'Mes: en forecast_* y stock_seguridad, `mes` = yyyy-mm-01 del CICLO 24→23 que termina ese mes ("2026-12-01" = 24-nov a 23-dic).',
 ]
 

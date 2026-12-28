@@ -1,4 +1,4 @@
-import { esClienteExcluido } from '@/lib/types'
+import { carteraBuscada, esClienteExcluido, nombresErpDe, vendedorCanonico } from '@/lib/types'
 import { type Consulta, entero, rango, redondear, terminoSeguro, texto } from './_base'
 
 export const buscarCliente: Consulta = {
@@ -17,7 +17,7 @@ export const buscarCliente: Consulta = {
       .or(`nombre_fantasia.ilike.%${t}%,razon_social.ilike.%${t}%`)
       .order('nombre_fantasia').limit(10)
     if (error) throw new Error(error.message)
-    return { coincidencias: data?.length ?? 0, clientes: data ?? [] }
+    return { coincidencias: data?.length ?? 0, clientes: (data ?? []).map(c => ({ ...c, vendedor: vendedorCanonico(c.vendedor) || null })) }
   },
 }
 
@@ -40,7 +40,10 @@ export const deudaClientes: Consulta = {
       'deuda_entre_30_44_dias, deuda_entre_45_59_dias, deuda_entre_60_89_dias, deuda_mas_90_dias, ultimo_pago, limite_cta_cte, updated_at'
     )
     if (cliente) q = q.ilike('nombre_fantasia', `%${cliente}%`)
-    if (vendedor) q = q.ilike('vendedor', `%${vendedor}%`)
+    // Una cartera puede venir del ERP con varios nombres ("Los Lagos" y "Marion"): se piden todos.
+    const cartera = carteraBuscada(vendedor)
+    if (cartera) q = q.in('vendedor', nombresErpDe(cartera))
+    else if (vendedor) q = q.ilike('vendedor', `%${vendedor}%`)
     // La tabla entera son ~400 filas (< 1000): se trae completa para poder totalizar sobre TODOS los deudores y no sólo el top.
     const { data, error } = await q.order('deuda_vencida', { ascending: false }).limit(1000)
     if (error) throw new Error(error.message)
@@ -61,7 +64,7 @@ export const deudaClientes: Consulta = {
       informe_actualizado: filas.map(f => String(f.updated_at ?? '')).sort().pop()?.slice(0, 10) ?? null,
       ...(cliente ? {} : { totales_del_criterio: totales }),
       deudores: filas.map(f => ({
-        cliente: f.nombre_fantasia, vendedor: f.vendedor,
+        cliente: f.nombre_fantasia, vendedor: vendedorCanonico(f.vendedor as string | null) || null,
         saldo_total: n(f.saldo_total), deuda_vencida: n(f.deuda_vencida),
         tramos: {
           hasta_14_dias: n(f.deuda_menor_14_dias), de_15_a_29: n(f.deuda_entre_15_29_dias),

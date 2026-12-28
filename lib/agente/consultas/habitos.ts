@@ -1,7 +1,7 @@
 import {
   type Consulta, entero, mediana, rango, redondear, sumarDiasISO, terminoSeguro, texto,
 } from './_base'
-import { esClienteExcluido } from '@/lib/types'
+import { esClienteExcluido, vendedorCanonico } from '@/lib/types'
 import { neto, traerVentas } from './ventas'
 
 /** Cuentas internas ("Cliente PDV/Feria/Marketing…", BaseCamp): nunca son un cliente a reactivar. */
@@ -102,7 +102,7 @@ export const clientesInactivos: Consulta = {
       if (ultima > corte || fechas.length < minCompras || esCuentaInterna(cliente)) return []
       const med = mediana(fechas.slice(1).map((d, i) => diasEntre(fechas[i], d)))
       return [{
-        cliente, vendedor: a.vendedor, ultima_compra: ultima, dias_sin_comprar: diasEntre(ultima, ctx.hoyISO),
+        cliente, vendedor: vendedorCanonico(a.vendedor) || null, ultima_compra: ultima, dias_sin_comprar: diasEntre(ultima, ctx.hoyISO),
         compras_en_ventana: fechas.length, neto_en_ventana: redondear(a.neto),
         frecuencia_habitual_dias: med != null ? Math.round(med) : null,
       }]

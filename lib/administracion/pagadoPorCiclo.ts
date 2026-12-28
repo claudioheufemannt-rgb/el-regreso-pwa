@@ -11,7 +11,7 @@
  * Una factura cuenta como pagada si tiene cualquier pago en el ERP (los pagos
  * parciales son pocos). Vencida = entrega + días de pago de la ficha ya pasó.
  */
-import { esClienteExcluido } from '@/lib/types'
+import { esClienteExcluido, vendedorCanonico } from '@/lib/types'
 
 export type EstadoPago = 'pagada' | 'vencida' | 'en_plazo' | 'sin_plazo'
 
@@ -64,8 +64,10 @@ export function resumirPagadoCiclo(filas: FilaPagadoCiclo[], ciclo: string): Res
   const porVendedor = new Map<string, Map<string, ClientePagado>>()
   for (const f of filas) {
     if (f.ciclo !== ciclo || esClienteExcluido(f.cliente)) continue
-    let clientes = porVendedor.get(f.vendedor)
-    if (!clientes) porVendedor.set(f.vendedor, (clientes = new Map()))
+    // Por cartera: el ERP usa "Los Lagos" y "Marion" para la misma vendedora.
+    const cartera = vendedorCanonico(f.vendedor)
+    let clientes = porVendedor.get(cartera)
+    if (!clientes) porVendedor.set(cartera, (clientes = new Map()))
     let c = clientes.get(f.cliente)
     if (!c) clientes.set(f.cliente, (c = { cliente: f.cliente, litros: cero(), neto: cero(), facturasImpagas: 0 }))
     c.litros[f.estado] += f.litros

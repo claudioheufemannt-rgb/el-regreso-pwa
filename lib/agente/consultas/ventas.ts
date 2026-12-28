@@ -1,5 +1,6 @@
 import { categoriaNormalizada, esIngresoReal } from '@/lib/administracion/finanzas'
 import { esLineaMaquila } from '@/lib/cobranza'
+import { carteraBuscada, nombresErpDe, vendedorCanonico } from '@/lib/types'
 import { PARAMETROS } from '../sistema'
 import {
   type Consulta, type ContextoConsulta, enLotes, entero, rango, redondear, terminoSeguro, texto,
@@ -28,11 +29,14 @@ const COLUMNAS = 'id, fecha_pedido, nombre_fantasia, vendedor_actual, localidad,
  *  empaque.ts): el neto de cada línea es lo que de verdad paga el cliente por ese
  *  producto y `empaque` dice cuánto de eso vino del ítem de empaque. Totales iguales. */
 export async function traerVentas(ctx: ContextoConsulta, desde: string, hasta: string, filtro: { cliente?: string; vendedor?: string } = {}) {
+  // Una cartera puede venir del ERP con varios nombres ("Los Lagos" y "Marion"): se piden todos.
+  const cartera = carteraBuscada(filtro.vendedor)
   const base = (columnas: string, opciones?: { count: 'exact'; head: true }) => {
     let q = ctx.admin.from('ventas').select(columnas, opciones)
       .gte('fecha_pedido', desde).lte('fecha_pedido', hasta)
     if (filtro.cliente) q = q.ilike('nombre_fantasia', `%${filtro.cliente}%`)
-    if (filtro.vendedor) q = q.ilike('vendedor_actual', `%${filtro.vendedor}%`)
+    if (cartera) q = q.in('vendedor_actual', nombresErpDe(cartera))
+    else if (filtro.vendedor) q = q.ilike('vendedor_actual', `%${filtro.vendedor}%`)
     return q
   }
   // Con el conteo primero las páginas se piden todas a la vez (en serie, 16 mil
@@ -187,7 +191,7 @@ export const ventasResumen: Consulta = {
       if (dim === 'producto') return f.producto ?? '(sin producto)'
       if (dim === 'producto_envase') return `${f.producto ?? '(sin producto)'} · ${f.envase ?? 'sin envase'}`
       if (dim === 'categoria') return categoriaNormalizada(f.producto, f.categoria_producto)
-      if (dim === 'vendedor') return f.vendedor_actual ?? '(sin vendedor)'
+      if (dim === 'vendedor') return vendedorCanonico(f.vendedor_actual) || '(sin vendedor)'
       return f.localidad ?? '(sin localidad)'
     }
     const acc = new Map<string, { neto: number; litros: number; empaque: number }>()

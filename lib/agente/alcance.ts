@@ -9,6 +9,7 @@
  *   · cada una de esas herramientas filtra por la cartera del vendedor con
  *     `filtroVendedor`, ignorando el parámetro `vendedor` que mande el modelo.
  */
+import { carteraBuscada, nombresErpDe } from '@/lib/types'
 import type { ContextoConsulta } from './consultas/_base'
 
 /**
@@ -43,7 +44,8 @@ const normalizar = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toL
  * Predicado de cartera para una fila. `erp` = vendedor tal como viene en la base
  * (vendedor_actual), `app` = su nombre en la app ya resuelto (si lo hay).
  *   · modo vendedor: sólo su cartera (por nombre exacto del ERP);
- *   · admin con `vendedor` pedido: coincidencia parcial con cualquiera de los dos nombres;
+ *   · admin con `vendedor` pedido: toda la cartera que nombra ("Los Lagos" y "Marion" son la
+ *     misma) o, si no es una cartera, coincidencia parcial con cualquiera de los dos nombres;
  *   · admin sin filtro: todo.
  */
 export function filtroVendedor(ctx: ContextoConsulta, pedido: string | null): (erp: string | null, app?: string | null) => boolean {
@@ -53,7 +55,9 @@ export function filtroVendedor(ctx: ContextoConsulta, pedido: string | null): (e
   }
   if (!pedido) return () => true
   const p = normalizar(pedido)
-  return (erp, app) => (!!erp && normalizar(erp).includes(p)) || (!!app && normalizar(app).includes(p))
+  const cartera = carteraBuscada(pedido)
+  const nombres = new Set(cartera ? nombresErpDe(cartera).map(normalizar) : [])
+  return (erp, app) => (!!erp && (nombres.has(normalizar(erp)) || normalizar(erp).includes(p))) || (!!app && normalizar(app).includes(p))
 }
 
 /** Nota para el modelo cuando responde en modo vendedor. */

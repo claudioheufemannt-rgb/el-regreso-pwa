@@ -34,7 +34,9 @@ export const VENDEDOR_GRUPOS: Record<string, string[]> = {
   'Yadro Fabijancic':  ['Región Metropolitana', 'Yadro Fabijancic', 'Yadro Favijancic'],
   'Marcelo Diaz':      ['Región de la Araucanía', 'Marcelo Diaz'],
   'R. de los Ríos':    ['Región de los Ríos'],
-  'R. de los Lagos':   ['Región de los Lagos'],
+  // El ERP carga esta cartera con DOS nombres a la vez ('Los Lagos' y 'Marion'):
+  // son la misma vendedora y siempre se suman (Claudio, 2026-12-28).
+  'R. de los Lagos':   ['Región de los Lagos', 'Marion Meza', 'Marion', 'Los Lagos'],
 }
 
 // Mapeo BD → display (derivado de VENDEDOR_GRUPOS — no editar manualmente)
@@ -71,7 +73,10 @@ export const VENDEDOR_ALIAS: Record<string, string> = {
   'Carlos Urrejola':             'Marion Meza',
   'Transición 1':                'Marion Meza',
   'Los Lagos':                   'Marion Meza', // nombre anterior de esta cartera
-  'Marion':                      'Marion Meza', // 26-ago-2026: 1 cliente cargado así, sin apellido
+  // El ERP sigue usando 'Los Lagos' y 'Marion' al mismo tiempo (dic-2026: 9 y 30
+  // pedidos). Son la misma vendedora: toda venta de cualquiera de los dos suma a
+  // la Región de los Lagos. En SQL la regla equivalente es fn_cartera_vigente().
+  'Marion':                      'Marion Meza',
   // Yadro: la BD tiene dos grafías del apellido; se unifica a la del ERP
   'Yadro Favijancic': 'Yadro Fabijancic',
 }
@@ -208,6 +213,7 @@ export const ETIQUETA_CARTERA: Record<string, { larga: string; corta: string; in
 const NOMBRE_A_CARTERA: Record<string, string> = {
   // Primer nombre: así los guarda territorios_responsables (Control comercial)
   'Yadro':                  'Yadro Fabijancic',
+  'Marion M.':              'Marion Meza',
   'Nicol':                  'Nicol Delgado',
   'Marcelo':                'Marcelo Diaz',
   'Claudio':                'Claudio Heufemann',
@@ -233,6 +239,22 @@ function carteraDe(nombre: string): string | null {
   // El ERP a veces trae el correo con otra capitalización
   const lower = vendedorCanonico(n.toLowerCase())
   return ETIQUETA_CARTERA[lower] ? lower : null
+}
+
+const sinTildes = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim()
+
+/** Cartera que nombra un texto libre: "Los Lagos", "Marion" o "Región de los
+ *  Lagos" → "Marion Meza". `null` si no calza con ninguna o calza con varias.
+ *  Para filtrar ventas se usa junto a `nombresErpDe`: comparar el texto contra
+ *  la columna cruda dejaría fuera los otros nombres de la misma cartera. */
+export function carteraBuscada(texto: string | null | undefined): string | null {
+  const q = sinTildes(texto ?? '')
+  if (!q) return null
+  const exacta = carteraDe(texto!)
+  if (exacta) return exacta
+  const calzan = Object.entries(ETIQUETA_CARTERA).filter(([canonico, e]) =>
+    [e.larga, ...nombresErpDe(canonico)].some(n => sinTildes(n).includes(q)))
+  return calzan.length === 1 ? calzan[0][0] : null
 }
 
 /** Nombre a MOSTRAR de un vendedor ("Nicol Delgado" → "Región de los Ríos").

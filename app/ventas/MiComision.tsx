@@ -8,6 +8,7 @@ import {
   type ResumenComision, type ClienteComision, type ProductoComision, type CarteraComision,
   type PorEntregarComision,
 } from '@/lib/comisiones'
+import { etiquetaVendedor } from '@/lib/types'
 
 /**
  * "Lo que gano yo" — remuneración variable del Gerente Comercial según la
@@ -320,7 +321,7 @@ function HojaDetalle({ data, desde, hasta, nombrePeriodo, onClose, isDesktop: is
   const clientesVisibles = useMemo(() => {
     const q = busca.trim().toLowerCase()
     const base = [...clientes].sort((a, b) => (b.comisiona ? b.ventaNeta : 0) - (a.comisiona ? a.ventaNeta : 0))
-    return q ? base.filter(c => c.cliente.toLowerCase().includes(q) || c.vendedor.toLowerCase().includes(q)) : base
+    return q ? base.filter(c => c.cliente.toLowerCase().includes(q) || etiquetaVendedor(c.vendedor).toLowerCase().includes(q)) : base
   }, [clientes, busca])
 
   const productosVisibles = useMemo(() => {
@@ -438,7 +439,7 @@ function HojaDetalle({ data, desde, hasta, nombrePeriodo, onClose, isDesktop: is
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <p style={{ fontSize: 16.5, fontWeight: 700, color: C.text, lineHeight: 1.3, wordBreak: 'break-word' }}>{c.cliente}</p>
                       <p style={{ fontSize: 14, color: C.muted, marginTop: 3 }}>
-                        {c.vendedor} · {fL(c.litros)} · {c.pedidos} {c.pedidos === 1 ? 'pedido' : 'pedidos'}
+                        {etiquetaVendedor(c.vendedor)} · {fL(c.litros)} · {c.pedidos} {c.pedidos === 1 ? 'pedido' : 'pedidos'}
                       </p>
                     </div>
                     <div style={{ textAlign: 'right', flexShrink: 0 }}>

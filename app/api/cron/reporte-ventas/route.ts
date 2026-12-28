@@ -4,6 +4,7 @@ import { createServerClient } from '@supabase/ssr'
 import { createClient as createSbClient } from '@supabase/supabase-js'
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from '@/lib/supabase/config'
 import { getServerUser } from '@/lib/auth'
+import { nombreCorto, vendedorCanonico } from '@/lib/types'
 
 // Cron: lunes 13:00 UTC = 9:00 Chile (invierno UTC-4). En verano (UTC-3) llega 10:00.
 // Plan Hobby solo permite 1 disparo diario; al pasar a Pro se puede afinar a "0 12,13".
@@ -88,10 +89,15 @@ export async function GET(req: Request) {
 
   // Por vendedor (ventas + cumplimiento de misiones)
   const vendMap = new Map<string, { litros: number; misTotal: number; misComp: number }>()
-  for (const v of agg) vendMap.set(v.vendedor, { litros: Number(v.litros ?? 0), misTotal: 0, misComp: 0 })
+  // Por cartera, no por nombre del ERP: "Los Lagos" y "Marion" son la misma.
+  const filaDe = (vendedor: string) => {
+    const k = vendedorCanonico(vendedor)
+    if (!vendMap.has(k)) vendMap.set(k, { litros: 0, misTotal: 0, misComp: 0 })
+    return vendMap.get(k)!
+  }
+  for (const v of agg) filaDe(v.vendedor).litros += Number(v.litros ?? 0)
   for (const m of mis) {
-    if (!vendMap.has(m.vendedor)) vendMap.set(m.vendedor, { litros: 0, misTotal: 0, misComp: 0 })
-    const e = vendMap.get(m.vendedor)!; e.misTotal++; if (esComp(m.estado)) e.misComp++
+    const e = filaDe(m.vendedor); e.misTotal++; if (esComp(m.estado)) e.misComp++
   }
 
   const riesgoArr = (riesgo.data ?? []) as { nombre_fantasia: string; dias_sin_compra: number; segmento: string }[]
@@ -137,7 +143,7 @@ export async function GET(req: Request) {
       return `
       <div style="margin-bottom:12px">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px">
-          <span style="font-size:13px;color:#E8DFC8;font-weight:600">${vend.split(' ')[0]}</span>
+          <span style="font-size:13px;color:#E8DFC8;font-weight:600">${nombreCorto(vend)}</span>
           <span style="font-size:12px;color:#8A8076">${fL(d.litros)} · misiones <span style="color:${color};font-weight:700">${pct}%</span></span>
         </div>
         <div style="height:5px;background:rgba(255,255,255,0.06);border-radius:3px;overflow:hidden">

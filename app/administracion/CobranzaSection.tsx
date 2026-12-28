@@ -18,7 +18,7 @@ import type { BarrilesFuera } from '@/lib/barrilesFuera'
 import { C, Card, Etiqueta, Franja } from './tema'
 import PagadoPorVendedor from './PagadoPorVendedor'
 import type { FilaPagadoCiclo } from '@/lib/administracion/pagadoPorCiclo'
-import { dspVendedor } from '@/lib/types'
+import { dspVendedor, vendedorCanonico } from '@/lib/types'
 
 const fMoney = (n: number) => '$' + Math.round(n).toLocaleString('es-CL')
 
@@ -40,8 +40,8 @@ export default function CobranzaSection({ caja, deuda, cobros, deudoresDetalle, 
   const [vendedor, setVendedor] = useState('todos')
   const [verTodos, setVerTodos] = useState(false)
   const lista = caja.atrasadoPorCliente
-  const vendedores = useMemo(() => [...new Set(lista.map(a => a.vendedor ?? 'Sin vendedor'))].sort(), [lista])
-  const filtrada = vendedor === 'todos' ? lista : lista.filter(a => (a.vendedor ?? 'Sin vendedor') === vendedor)
+  const vendedores = useMemo(() => [...new Set(lista.map(a => vendedorCanonico(a.vendedor) || 'Sin vendedor'))].sort(), [lista])
+  const filtrada = vendedor === 'todos' ? lista : lista.filter(a => (vendedorCanonico(a.vendedor) || 'Sin vendedor') === vendedor)
   const total = filtrada.reduce((s, a) => s + a.monto, 0)
   const mas30 = filtrada.filter(a => a.diasAtraso > 30)
   // Backtest: de lo atrasado, solo se recupera ~6% el primer mes, 1,4% el segundo y 0,6% el
@@ -51,7 +51,7 @@ export default function CobranzaSection({ caja, deuda, cobros, deudoresDetalle, 
 
   function csv() {
     const filas = [['Cliente', 'Vendedor', 'Facturas', 'Monto atrasado', 'Días de atraso', 'Vencido según ERP'],
-      ...filtrada.map(a => [a.cliente, a.vendedor ?? '', a.facturas, Math.round(a.monto), a.diasAtraso, Math.round(a.vencidaErp)])]
+      ...filtrada.map(a => [a.cliente, vendedorCanonico(a.vendedor), a.facturas, Math.round(a.monto), a.diasAtraso, Math.round(a.vencidaErp)])]
     const txt = '﻿' + filas.map(f => f.map(v => (typeof v === 'number' ? v : `"${String(v).replace(/"/g, '""')}"`)).join(';')).join('\n')
     const url = URL.createObjectURL(new Blob([txt], { type: 'text/csv;charset=utf-8' }))
     const el = document.createElement('a'); el.href = url; el.download = `cobranza-atrasados-${hoyISO}.csv`; el.click(); URL.revokeObjectURL(url)

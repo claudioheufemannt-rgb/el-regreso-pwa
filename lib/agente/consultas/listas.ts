@@ -1,4 +1,5 @@
 import { type Consulta, sumarDiasISO, terminoSeguro, texto, fecha } from './_base'
+import { filtroVendedor } from '../alcance'
 import { nombresDeVendedores } from '../correos'
 
 /**
@@ -49,7 +50,7 @@ export const listaPedidosPorDespachar: Consulta = {
   async ejecutar(args, ctx) {
     const hasta = fecha(args.hasta) ?? sumarDiasISO(ctx.hoyISO, 1)
     const localidad = texto(args.localidad) && terminoSeguro(texto(args.localidad)!).toLowerCase()
-    const vendedor = texto(args.vendedor)?.toLowerCase() ?? null
+    const esDelVendedor = filtroVendedor(ctx, texto(args.vendedor) ?? null)
     const [{ data, error }, nombreVendedor] = await Promise.all([
       ctx.admin.from('ventas')
         .select('pedido, nombre_fantasia, localidad, vendedor_actual, producto, envase, litros, fecha_entrega_estimada')
@@ -67,7 +68,7 @@ export const listaPedidosPorDespachar: Consulta = {
     for (const f of data ?? []) {
       if (localidad && !(f.localidad ?? '').toLowerCase().includes(localidad)) continue
       const v = nombreVendedor(f.vendedor_actual)
-      if (vendedor && !(v ?? '').toLowerCase().includes(vendedor) && !(f.vendedor_actual ?? '').toLowerCase().includes(vendedor)) continue
+      if (!esDelVendedor(f.vendedor_actual, v)) continue
       const clave = f.pedido ?? `${f.nombre_fantasia}-${f.fecha_entrega_estimada}`
       const p = pedidos.get(clave) ?? { cliente: f.nombre_fantasia, localidad: f.localidad, vendedor: v, fecha: f.fecha_entrega_estimada, lineas: new Map() }
       const k = `${f.producto}|${f.envase ?? ''}`

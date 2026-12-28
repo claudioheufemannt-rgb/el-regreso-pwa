@@ -4,7 +4,7 @@ import { useCallback, useState } from 'react'
 import { Upload, AlertTriangle, CheckCircle2, ChevronDown, ChevronRight } from 'lucide-react'
 import { formatCurrency } from '@/lib/utils'
 import SyncStatusCard from '@/components/ui/SyncStatusCard'
-import { dspVendedor } from '@/lib/types'
+import { dspVendedor, vendedorCanonico } from '@/lib/types'
 
 interface Deudor {
   id: string
@@ -54,11 +54,11 @@ export default function DeudoresClient({ initialDeudores }: { initialDeudores: D
   const [searchText, setSearchText] = useState('')
   const [expandedRow, setExpandedRow] = useState<string | null>(null)
 
-  const vendedores = Array.from(new Set(deudores.map(d => d.vendedor).filter((v): v is string => v !== null && v !== undefined)))
+  const vendedores = Array.from(new Set(deudores.map(d => vendedorCanonico(d.vendedor)).filter(Boolean)))
   const categorias = Array.from(new Set(deudores.map(d => d.categoria_cliente).filter((c): c is string => c !== null && c !== undefined)))
 
   const filteredDeudores = deudores.filter(d => {
-    if (filterVendedor && d.vendedor !== filterVendedor) return false
+    if (filterVendedor && vendedorCanonico(d.vendedor) !== filterVendedor) return false
     if (filterCategoria && d.categoria_cliente !== filterCategoria) return false
     if (filterDeudaVencida === 'vencida' && d.deuda_vencida <= 0) return false
     if (filterDeudaVencida === 'sin-vencida' && d.deuda_vencida > 0) return false

@@ -11,7 +11,7 @@ import { useUser } from '@/lib/userContext'
 import NotificationsBell from '@/components/ui/NotificationsBell'
 import SettingsPanel from '@/components/ui/SettingsPanel'
 import WAModal, { type WATarget } from '@/components/ui/WAModal'
-import { nombreCorto, dspVendedor } from '@/lib/types'
+import { nombreCorto, dspVendedor, vendedorCanonico } from '@/lib/types'
 
 interface Barril {
   id: number
@@ -101,7 +101,7 @@ function csvEscape(v: string | number): string {
 function exportarCSV(barriles: Barril[]) {
   const headers = ['Cliente', 'Código', 'Producto', 'Litros', 'Lote', 'Vendedor', 'Fecha entrega', 'Días afuera']
   const filas = barriles.map(b => [
-    b.nombre_fantasia, b.codigo, b.producto ?? '', b.litros ?? '', b.lote ?? '', b.vendedor ?? '',
+    b.nombre_fantasia, b.codigo, b.producto ?? '', b.litros ?? '', b.lote ?? '', vendedorCanonico(b.vendedor),
     b.fecha_entrega ? fFecha(b.fecha_entrega) : '', diasAfuera(b.fecha_entrega) ?? '',
   ])
   const csv = [headers, ...filas].map(fila => fila.map(csvEscape).join(',')).join('\n')
@@ -362,10 +362,10 @@ function BarrilesTablaDesktop({ initialBarriles, isAdmin }: { initialBarriles: B
   const [expandedRow, setExpandedRow] = useState<string | null>(null)
 
   const clientes = useMemo(() => agruparPorCliente(initialBarriles), [initialBarriles])
-  const vendedores = Array.from(new Set(initialBarriles.map(b => b.vendedor).filter((v): v is string => !!v)))
+  const vendedores = Array.from(new Set(initialBarriles.map(b => vendedorCanonico(b.vendedor)).filter(Boolean)))
 
   const filtrados = clientes.filter(g => {
-    if (isAdmin && filterVendedor && g.vendedor !== filterVendedor) return false
+    if (isAdmin && filterVendedor && vendedorCanonico(g.vendedor) !== filterVendedor) return false
     if (searchText && !g.nombre.toLowerCase().includes(searchText.toLowerCase())) return false
     return true
   }).sort((a, b) => (b.peorDias ?? -1) - (a.peorDias ?? -1))
