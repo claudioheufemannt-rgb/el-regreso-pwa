@@ -53,3 +53,19 @@ describe('Los Lagos y Marion son la misma cartera', () => {
     expect(r.vendedores[0].litros.pagada).toBe(35)
   })
 })
+
+// Mismo caso en Los Ríos: el correo de Nicol (hasta abr-2026) y su nombre.
+describe('Los Ríos es la cartera de Nicol, con cualquiera de sus nombres', () => {
+  it('todos sus nombres resuelven a la misma cartera y entran en los alcances', () => {
+    for (const n of ['Nicol Delgado', 'nicol.delgado@elregresobeer.com', 'Los Rios', 'Los Ríos']) {
+      expect(vendedorCanonico(n)).toBe('Nicol Delgado')
+      expect(etiquetaVendedor(n)).toBe('Región de los Ríos')
+      expect(VENDEDORES_AREA_VENTAS_ERP).toContain(n)
+      expect(VENDEDORES_SCOPE).toContain(n)
+    }
+  })
+
+  it('ningún nombre del ERP queda en dos grupos a la vez', () => {
+    expect(new Set(VENDEDORES_SCOPE).size).toBe(VENDEDORES_SCOPE.length)
+  })
+})

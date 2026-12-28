@@ -33,7 +33,9 @@ export const VENDEDOR_GRUPOS: Record<string, string[]> = {
   // atiende, mismo criterio ya usado en Los Ríos/Los Lagos vía VENDEDOR_ALIAS.
   'Yadro Fabijancic':  ['Región Metropolitana', 'Yadro Fabijancic', 'Yadro Favijancic'],
   'Marcelo Diaz':      ['Región de la Araucanía', 'Marcelo Diaz'],
-  'R. de los Ríos':    ['Región de los Ríos'],
+  // Nicol: el ERP la tuvo con su correo hasta abr-2026 y ahora con su nombre.
+  // Sin estos nombres su cartera no entraba a VENDEDORES_SCOPE (2026-12-28).
+  'R. de los Ríos':    ['Región de los Ríos', 'Nicol Delgado', 'nicol.delgado@elregresobeer.com', 'Los Rios', 'Los Ríos'],
   // El ERP carga esta cartera con DOS nombres a la vez ('Los Lagos' y 'Marion'):
   // son la misma vendedora y siempre se suman (Claudio, 2026-12-28).
   'R. de los Lagos':   ['Región de los Lagos', 'Marion Meza', 'Marion', 'Los Lagos'],
