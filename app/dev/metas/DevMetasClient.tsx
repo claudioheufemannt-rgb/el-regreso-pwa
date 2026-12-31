@@ -1,9 +1,9 @@
 'use client'
 
-import { useState } from 'react'
-import VistaEquipo, { type VendedorPlan } from '@/app/ventas/metas-temporada/VistaEquipo'
-import type { Escala, FilaMeta, RetailCorte } from '@/app/ventas/metas-temporada/tipos'
+import MetasTemporadaClient from '@/app/ventas/metas-temporada/MetasTemporadaClient'
+import type { FilaMeta, RetailCorte } from '@/app/ventas/metas-temporada/tipos'
 import { pct } from '@/app/ventas/metas-temporada/tipos'
+import { type VentaDia, diasDe, diaSemana } from '@/app/ventas/metas-temporada/dias'
 
 // Datos inventados con montos del tamaño real (millones) para probar anchos.
 const HOY = '2026-11-12'
@@ -39,7 +39,7 @@ function fila(base: Partial<FilaMeta> & Pick<FilaMeta, 'id' | 'tipo' | 'nombre' 
   const estado = estadoDe(base.fechaInicio, base.fechaFin)
   return {
     metaClientes: 4, realClientes: estado === 'futura' ? 0 : 3,
-    metaCajasKombucha: 0, metaCajasCerveza: 0, metaBarriles: 0,
+    metaCajasKombucha: 18, metaCajasCerveza: 40, metaBarriles: 9,
     realCajasKombucha: 0, realCajasCerveza: 0, realBarriles: 0,
     realNetoPorEntregar: estado === 'en_curso' ? Math.round(base.realNeto * 0.6) : 0,
     metaLitros, realLitros,
@@ -52,9 +52,9 @@ function fila(base: Partial<FilaMeta> & Pick<FilaMeta, 'id' | 'tipo' | 'nombre' 
   }
 }
 
-function armarVendedores(): VendedorPlan[] {
+function armarVendedores(): { filas: FilaMeta[]; periodos: FilaMeta[] } {
   let id = 1
-  return VENDEDORES.map(v => {
+  const partes = VENDEDORES.map(v => {
     const filas = SEMANAS.map(([n, ini, fin], i) => {
       const futura = estadoDe(ini, fin) === 'futura'
       const corta = ini === fin
@@ -76,7 +76,24 @@ function armarVendedores(): VendedorPlan[] {
         userId: v.userId, vendedor: v.vendedor, territorio: v.territorio,
       })
     })
-    return { userId: v.userId, vendedor: v.vendedor, territorio: v.territorio, filas, periodos }
+    return { filas, periodos }
+  })
+  return { filas: partes.flatMap(p => p.filas), periodos: partes.flatMap(p => p.periodos) }
+}
+
+/** La venta de cada semana repartida en sus días hábiles ya transcurridos (martes el doble), para probar "Días". */
+function porDia(cortes: { userId: string; fechaInicio: string; fechaFin: string; neto: number }[]): VentaDia[] {
+  return cortes.flatMap(c => {
+    const dias = diasDe({ desde: c.fechaInicio, hasta: c.fechaFin }).filter(d => d <= HOY && diaSemana(d) < 5)
+    const peso = (d: string) => (diaSemana(d) === 1 ? 2 : 1)
+    const total = dias.reduce((a, d) => a + peso(d), 0)
+    return dias.map(dia => {
+      const neto = (c.neto * peso(dia)) / total
+      return {
+        userId: c.userId, dia, neto, netoPorEntregar: dia >= '2026-11-11' ? neto * 0.6 : 0, litros: neto / 3380,
+        clientesNuevos: diaSemana(dia) === 1 ? 1 : 0, cajasKombucha: neto / 90_000, cajasCerveza: neto / 60_000, barriles: neto / 400_000,
+      }
+    })
   })
 }
 
@@ -89,26 +106,22 @@ const RETAIL: RetailCorte[] = [
   { tipo: 'periodo', n: 2, fechaInicio: '2026-10-24', fechaFin: '2026-11-23', neto: 6_028_555, netoPorEntregar: 0, litros: 1755.7, clientesNuevos: 2 },
 ]
 
+const { filas: FILAS, periodos: FILAS_PERIODO } = armarVendedores()
+const VENTA_DIARIA = porDia(FILAS.map(f => ({ ...f, neto: f.realNeto })))
+const RETAIL_DIARIO = porDia(RETAIL.filter(r => r.tipo === 'semana').map(r => ({ ...r, userId: '' })))
+
 export default function DevMetasClient() {
-  const [vendedores] = useState(armarVendedores)
-  const [escala, setEscala] = useState<Escala>('semana')
-  const [valor, setValor] = useState(7)
   return (
-    <div className="cc-root tw-spacing metas-claro w-full px-4 pt-4 md:px-6 lg:px-8" data-theme="light">
-      <div className="mx-auto w-full max-w-[1400px]">
-        <VistaEquipo
-          vendedores={vendedores}
-          retail={RETAIL}
-          hoy={HOY}
-          corte={{
-            escala,
-            onEscala: e => { setEscala(e); setValor(e === 'periodo' ? 2 : 7) },
-            valor,
-            onValor: setValor,
-          }}
-          onElegir={() => {}}
-        />
-      </div>
-    </div>
+    <MetasTemporadaClient
+      filas={FILAS}
+      periodos={FILAS_PERIODO}
+      retail={RETAIL}
+      ventaDiaria={VENTA_DIARIA}
+      retailDiario={RETAIL_DIARIO}
+      historialEcommerce={[]}
+      esAdmin
+      hoy={HOY}
+      error={null}
+    />
   )
 }

@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { ArrowLeft, RefreshCw } from 'lucide-react'
 import { type FilaMeta, type Escala, type RetailCorte, type MesCanal, semanaInicial, esCanal } from './tipos'
+import { type RangoDias, type VentaDia, acotar, filasPorDia, juntarDias, retailPorDia } from './dias'
 import VistaVendedor, { SinMetas } from './VistaVendedor'
 import VistaEquipo, { type VendedorPlan } from './VistaEquipo'
 import HistorialCanal from './HistorialCanal'
@@ -18,9 +19,12 @@ const EQUIPO = '__equipo__'
  * de Tailwind (ver globals.css). El resto de Ventas sigue oscuro.
  */
 export default function MetasTemporadaClient({
-  filas, periodos, retail, historialEcommerce, esAdmin, hoy, error,
+  filas, periodos, retail, ventaDiaria, retailDiario, historialEcommerce, esAdmin, hoy, error,
 }: {
-  filas: FilaMeta[]; periodos: FilaMeta[]; retail: RetailCorte[]; historialEcommerce: MesCanal[]; esAdmin: boolean; hoy: string; error: string | null
+  filas: FilaMeta[]; periodos: FilaMeta[]; retail: RetailCorte[]
+  /** Venta día a día de la temporada; null = no se pudo cargar. */
+  ventaDiaria: VentaDia[] | null; retailDiario: VentaDia[] | null
+  historialEcommerce: MesCanal[]; esAdmin: boolean; hoy: string; error: string | null
 }) {
   const router = useRouter()
   const [elegido, setElegido] = useState<string>(EQUIPO)
@@ -30,26 +34,40 @@ export default function MetasTemporadaClient({
   const [elegidaPor, setElegidaPor] = useState<Record<Escala, number>>(() => ({
     semana: semanaInicial(filas),
     periodo: semanaInicial(periodos),
+    dias: 0, // en días manda `rango`
   }))
+  // Días que se pueden mirar: desde que parte el plan hasta hoy (o su último día).
+  const min = filas.reduce((a, f) => (f.fechaInicio < a ? f.fechaInicio : a), hoy)
+  const fin = filas.reduce((a, f) => (f.fechaFin > a ? f.fechaFin : a), min)
+  const max = hoy < fin ? hoy : fin
+  const [rango, setRango] = useState<RangoDias>(() => acotar({ desde: hoy, hasta: hoy }, min, max))
   const corte = {
     escala,
     onEscala: setEscala,
     valor: elegidaPor[escala],
     onValor: (n: number) => setElegidaPor(prev => ({ ...prev, [escala]: n })),
+    dias: { rango, onRango: setRango, min, max, hoy },
   }
 
   const vendedores: VendedorPlan[] = useMemo(() => {
     const porUsuario = new Map<string, VendedorPlan>()
     for (const f of filas) {
-      const v = porUsuario.get(f.userId) ?? { userId: f.userId, vendedor: f.vendedor, territorio: f.territorio, filas: [], periodos: [] }
+      const v = porUsuario.get(f.userId) ?? { userId: f.userId, vendedor: f.vendedor, territorio: f.territorio, filas: [], periodos: [], dias: [], seleccion: null }
       v.filas.push(f)
       porUsuario.set(f.userId, v)
     }
     for (const p of periodos) porUsuario.get(p.userId)?.periodos.push(p)
+    for (const v of porUsuario.values()) {
+      v.dias = filasPorDia(v.filas, (ventaDiaria ?? []).filter(d => d.userId === v.userId), rango, hoy)
+      v.seleccion = juntarDias(v.dias, rango, hoy)
+    }
     return [...porUsuario.values()].sort((a, b) =>
       // Los canales van después de las regiones.
       Number(esCanal(a.userId)) - Number(esCanal(b.userId)) || a.vendedor.localeCompare(b.vendedor, 'es'))
-  }, [filas, periodos])
+  }, [filas, periodos, ventaDiaria, rango, hoy])
+  const retailDias = useMemo(() => (esAdmin && retailDiario ? retailPorDia(retailDiario, rango) : []), [esAdmin, retailDiario, rango])
+  // Sin la venta diaria todo saldría en $0: mejor decirlo que mostrar un cero falso.
+  const sinDias = escala === 'dias' && (!ventaDiaria || (esAdmin && !retailDiario))
 
   const seleccionado = esAdmin ? vendedores.find(v => v.userId === elegido) ?? null : vendedores[0] ?? null
 
@@ -71,11 +89,11 @@ export default function MetasTemporadaClient({
   }
 
   let contenido: React.ReactNode
-  if (error) {
+  if (error || sinDias) {
     contenido = (
       <div className="flex flex-col items-center px-6 py-14 text-center">
-        <p className="text-[15px] font-semibold text-[var(--cc-ink)]">No se pudieron cargar las metas</p>
-        <p className="mt-1 text-[12px] text-[var(--cc-ink-2)]">{error}</p>
+        <p className="text-[15px] font-semibold text-[var(--cc-ink)]">{error ? 'No se pudieron cargar las metas' : 'No se pudo cargar la venta por día'}</p>
+        <p className="mt-1 text-[12px] text-[var(--cc-ink-2)]">{error ?? 'La semana y el mes sí están disponibles.'}</p>
         <button
           type="button"
           onClick={() => router.refresh()}
@@ -83,19 +101,28 @@ export default function MetasTemporadaClient({
         >
           <RefreshCw size={15} /> Reintentar
         </button>
+        {!error && (
+          <button type="button" onClick={() => setEscala('semana')} className="mt-2 min-h-[44px] px-5 text-[13px] font-bold text-[var(--m-oro-texto)]">
+            Ver la semana
+          </button>
+        )}
       </div>
     )
   } else if (!esAdmin) {
-    contenido = <VistaVendedor filas={filas} periodos={periodos} hoy={hoy} corte={corte} />
+    contenido = <VistaVendedor filas={filas} periodos={periodos} dias={seleccionado?.dias ?? []} seleccion={seleccionado?.seleccion ?? null} hoy={hoy} corte={corte} />
   } else if (seleccionado) {
     contenido = (
       <>
-        <VistaVendedor key={seleccionado.userId} filas={seleccionado.filas} periodos={seleccionado.periodos} hoy={hoy} corte={corte} />
+        <VistaVendedor
+          key={seleccionado.userId}
+          filas={seleccionado.filas} periodos={seleccionado.periodos} dias={seleccionado.dias} seleccion={seleccionado.seleccion}
+          hoy={hoy} corte={corte}
+        />
         {esCanal(seleccionado.userId) && <HistorialCanal meses={historialEcommerce} hoy={hoy} />}
       </>
     )
   } else if (vendedores.length) {
-    contenido = <VistaEquipo vendedores={vendedores} retail={retail} hoy={hoy} corte={corte} onElegir={elegir} />
+    contenido = <VistaEquipo vendedores={vendedores} retail={retail} retailDias={retailDias} hoy={hoy} corte={corte} onElegir={elegir} />
   } else {
     contenido = <SinMetas />
   }

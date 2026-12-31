@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation'
 import { getServerUser } from '@/lib/auth'
 import { createClient } from '@/lib/supabase/server'
 import { TEMPORADA, normalizarFila, normalizarPeriodo, normalizarRetail, normalizarMesCanal, type FilaVista } from './tipos'
+import { normalizarVentaDia } from './dias'
 import MetasTemporadaClient from './MetasTemporadaClient'
 
 export const dynamic = 'force-dynamic'
@@ -23,9 +24,12 @@ export default async function MetasTemporadaPage() {
   // misma RLS). Se piden juntas: el selector cambia de escala sin recargar.
   let semanal = supabase.from('plan_metas_avance').select('*').eq('temporada', TEMPORADA).order('territorio').order('semana')
   let mensual = supabase.from('plan_metas_periodo_avance').select('*').eq('temporada', TEMPORADA).order('territorio').order('periodo')
+  // Venta día a día de la temporada (selector "Días"): misma RLS y mismas reglas.
+  let diaria = supabase.rpc('plan_metas_venta_diaria', { p_temporada: TEMPORADA })
   if (impersonadoId) {
     semanal = semanal.eq('user_id', impersonadoId)
     mensual = mensual.eq('user_id', impersonadoId)
+    diaria = diaria.eq('user_id', impersonadoId)
   }
   // Aporte del Retail: SÓLO gerencia. isAdmin se apaga en "Ver como vendedor",
   // así que la vista simulada tampoco lo pide; la RPC además no devuelve nada
@@ -33,12 +37,15 @@ export default async function MetasTemporadaPage() {
   const retail = user.isAdmin
     ? supabase.rpc('plan_metas_retail_aporte', { p_temporada: TEMPORADA })
     : Promise.resolve({ data: null })
+  const retailPorDia = user.isAdmin
+    ? supabase.rpc('plan_metas_retail_diario', { p_temporada: TEMPORADA })
+    : Promise.resolve({ data: null })
   // Historial completo del Ecommerce (desde su primera venta), también sólo gerencia.
   const historial = user.isAdmin
     ? supabase.rpc('plan_metas_canal_historial', { p_canal: 'Ecommerce' })
     : Promise.resolve({ data: null })
-  const [{ data, error }, { data: dataPeriodos }, { data: dataRetail }, { data: dataHistorial }] =
-    await Promise.all([semanal, mensual, retail, historial])
+  const [{ data, error }, { data: dataPeriodos }, { data: dataRetail }, { data: dataHistorial }, { data: dataDiaria }, { data: dataRetailDiario }] =
+    await Promise.all([semanal, mensual, retail, historial, diaria, retailPorDia])
 
   // Fecha de hoy en Chile, calculada una sola vez en el servidor para que el
   // render del cliente no dependa de la zona horaria del teléfono.
@@ -49,6 +56,9 @@ export default async function MetasTemporadaPage() {
       filas={(data ?? []).map(r => normalizarFila(r as FilaVista))}
       periodos={(dataPeriodos ?? []).map(r => normalizarPeriodo(r as FilaVista))}
       retail={user.isAdmin ? ((dataRetail ?? []) as FilaVista[]).map(normalizarRetail) : []}
+      // null (no []) si falló: la pantalla avisa en vez de mostrar $0.
+      ventaDiaria={dataDiaria ? (dataDiaria as FilaVista[]).map(normalizarVentaDia) : null}
+      retailDiario={dataRetailDiario ? (dataRetailDiario as FilaVista[]).map(normalizarVentaDia) : null}
       historialEcommerce={((dataHistorial ?? []) as FilaVista[]).map(normalizarMesCanal)}
       esAdmin={user.isAdmin}
       hoy={hoy}

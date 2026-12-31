@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { ChevronDown, MapPin, RefreshCw, Sparkles, Truck } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { type FilaMeta, clp, litros, entero, fechaCorta, esCanal, canalDe } from './tipos'
+import { cuandoRango } from './dias'
 
 /**
  * A quién le vendió cada región en la semana/mes elegido, cuál es el cliente
@@ -45,22 +46,23 @@ type FilaRpc = Record<string, unknown>
 // Cache de la sesión: abrir y cerrar la misma región no vuelve a consultar.
 const cache = new Map<string, ClienteDetalle[]>()
 
-/** "la semana 3" / "Noviembre": cómo se nombra lo elegido dentro de una frase. */
-export function nombreEnFrase(fila: FilaMeta): string {
-  return fila.nombre.toLowerCase().startsWith('semana') ? `la ${fila.nombre.toLowerCase()}` : fila.nombre
+/** "en la semana 3" / "en Noviembre" / "ayer" / "del 28 al 30 dic": lo elegido dentro de una frase. */
+export function cuandoEnFrase(fila: FilaMeta, hoy: string): string {
+  if (fila.tipo === 'dias') return cuandoRango({ desde: fila.fechaInicio, hasta: fila.fechaFin }, hoy)
+  return fila.tipo === 'semana' ? `en la ${fila.nombre.toLowerCase()}` : `en ${fila.nombre}`
 }
 
 export default function DetalleClientes({
-  userId, desde, hasta, nombre, etiqueta, metas,
+  userId, desde, hasta, cuando, etiqueta, metas,
 }: {
-  userId: string; desde: string; hasta: string; nombre: string; etiqueta: string
+  userId: string; desde: string; hasta: string; cuando: string; etiqueta: string
   /** Metas del vendedor; se despliegan aquí mismo (pedido: no cambiar de pantalla). */
   metas: React.ReactNode
 }) {
   const [verMetas, setVerMetas] = useState(false)
   return (
     <div className="border-b border-[var(--cc-line-soft)] bg-[var(--cc-card-2)] px-3 pb-3 pt-3 lg:px-4">
-      <ClientesDelCorte userId={userId} desde={desde} hasta={hasta} nombre={nombre} />
+      <ClientesDelCorte userId={userId} desde={desde} hasta={hasta} cuando={cuando} />
       <button
         type="button"
         onClick={() => setVerMetas(!verMetas)}
@@ -79,9 +81,11 @@ export default function DetalleClientes({
 
 /** Resumen (clientes + nuevos) y lista de clientes; cada cliente se despliega con lo que compró. */
 export function ClientesDelCorte({
-  userId, desde, hasta, nombre, retail = false,
+  userId, desde, hasta, cuando, retail = false,
 }: {
-  userId: string; desde: string; hasta: string; nombre: string
+  userId: string; desde: string; hasta: string
+  /** Con su preposición: "en la semana 3", "ayer". */
+  cuando: string
   /** Colchón Retail (sólo gerencia): lee la cartera Retail con plan_metas_retail_detalle_clientes; userId se ignora. */
   retail?: boolean
 }) {
@@ -164,10 +168,10 @@ export function ClientesDelCorte({
     <>
       <p className="pb-2 text-[13px] font-medium text-[var(--cc-ink-2)]">
         {datos.length === 0 ? (
-          <>Sin ventas en {nombre}.</>
+          <>Sin ventas {cuando}.</>
         ) : (
           <>
-            <strong className="font-bold text-[var(--cc-ink)]">{entero(datos.length)} {datos.length === 1 ? 'cliente' : 'clientes'}</strong> en {nombre}
+            <strong className="font-bold text-[var(--cc-ink)]">{entero(datos.length)} {datos.length === 1 ? 'cliente' : 'clientes'}</strong> {cuando}
             {' · '}
             {nuevos.length === 0 ? (
               'ningún cliente nuevo'

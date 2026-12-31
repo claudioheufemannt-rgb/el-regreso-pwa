@@ -8,6 +8,7 @@ import {
 } from './tipos'
 import { Barra, Indicadores, PctNivel, PorEntregar, ResumenSemana, Titulo, ORO } from './ui'
 import { ClientesDelCorte } from './DetalleClientes'
+import { cuandoRango } from './dias'
 
 /**
  * Aporte del Retail a las metas — SÓLO gerencia (pedido de Claudio, 2026-11-04).
@@ -20,15 +21,18 @@ import { ClientesDelCorte } from './DetalleClientes'
  * pide con isAdmin (apagado en "Ver como vendedor").
  */
 export default function AporteRetail({
-  retail, equipo, escala, elegido, nombre,
+  retail, equipo, escala, elegido, nombre, seleccion, hoy,
 }: {
-  /** Cortes del Retail en la escala elegida (semanas o meses 24→23). */
+  /** Cortes del Retail en la escala elegida (semanas, meses 24→23 o días marcados). */
   retail: RetailCorte[]
   /** Filas de los 4 vendedores en la escala elegida. */
   equipo: FilaMeta[]
   escala: Escala
   elegido: number
   nombre: string
+  /** Escala 'dias': los días marcados como un solo corte (fechas y estado). */
+  seleccion: FilaMeta | null
+  hoy: string
 }) {
   const porCorte = new Map<number, FilaMeta[]>()
   for (const f of equipo) porCorte.set(f.semana, [...(porCorte.get(f.semana) ?? []), f])
@@ -37,14 +41,18 @@ export default function AporteRetail({
   const filas = [...porCorte.entries()]
     .map(([n, fs]) => ({ n, ref: fs[0], eq: acumular(fs), rt: retailPor.get(n) ?? null }))
     .sort((a, b) => a.n - b.n)
-  const actual = filas.find(f => f.n === elegido) ?? null
+  const porDias = escala === 'dias'
+  // En días lo elegido es la suma de todas las filas de la tabla, no una de ellas.
+  const actual = porDias
+    ? seleccion && { n: 0, ref: seleccion, eq: acumular(equipo), rt: sumarRetail(retail) }
+    : filas.find(f => f.n === elegido) ?? null
   const mes = escala === 'periodo'
 
   // Tabla: en semanas sólo las del período 24→23 de la semana elegida — lo que se
   // mira es el mes en curso, no la temporada (Claudio, 2026-11-10). Desde
   // 2026-11-26 van TODAS las semanas (o meses) hasta el fin del período, también
   // las que no parten, con su meta: así se ve lo que queda por delante.
-  const periodoTabla = !mes && actual ? periodoComercial(actual.ref.fechaInicio) : null
+  const periodoTabla = escala === 'semana' && actual ? periodoComercial(actual.ref.fechaInicio) : null
   const enTabla = filas.filter(f => !periodoTabla || periodoComercial(f.ref.fechaInicio).clave === periodoTabla.clave)
   const conVenta = enTabla.filter(f => f.ref.estado !== 'futura')
 
@@ -106,7 +114,7 @@ export default function AporteRetail({
         <div className="mt-5 border-t border-[var(--cc-line)] pt-4">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
             <p className="text-[14px] font-bold text-[var(--cc-ink)]">
-              {mes ? 'Mes a mes' : 'Semana a semana'}
+              {porDias ? 'Día a día' : mes ? 'Mes a mes' : 'Semana a semana'}
               {periodoTabla && (
                 <span className="font-medium text-[var(--cc-ink-2)]">
                   {' '}· {periodoTabla.nombre} ({rangoFechas(periodoTabla.inicio, periodoTabla.fin)})
@@ -119,12 +127,15 @@ export default function AporteRetail({
             filas={enTabla.map(f => ({
               clave: f.n, etiqueta: f.ref.corto, rango: rangoFechas(f.ref.fechaInicio, f.ref.fechaFin),
               eq: f.eq, rt: f.rt, marcada: f.n === elegido, futura: f.ref.estado === 'futura',
-              desde: desdeDe(f), hasta: hastaDe(f), frase: mes ? f.ref.nombre : `la ${f.ref.corto}`,
+              desde: desdeDe(f), hasta: hastaDe(f), cuando: porDias ? cuandoRango({ desde: f.ref.fechaInicio, hasta: f.ref.fechaFin }, hoy) : mes ? `en ${f.ref.nombre}` : `en la ${f.ref.corto}`,
             }))}
-            total={conVenta.length > 0 ? {
-              etiqueta: 'Total', rango: periodoTabla?.nombre ?? 'Temporada', eq: acumEq, rt: acumRt,
+            // Un solo día: el total repetiría la única fila.
+            total={conVenta.length > (porDias ? 1 : 0) ? {
+              etiqueta: 'Total', rango: porDias ? nombre : periodoTabla?.nombre ?? 'Temporada', eq: acumEq, rt: acumRt,
               desde: desdeDe(conVenta[0]), hasta: hastaDe(conVenta[conVenta.length - 1]),
-              frase: periodoTabla ? `lo que va de ${periodoTabla.nombre}` : 'lo que va de la temporada',
+              cuando: porDias && seleccion
+                ? cuandoRango({ desde: seleccion.fechaInicio, hasta: seleccion.fechaFin }, hoy)
+                : periodoTabla ? `en lo que va de ${periodoTabla.nombre}` : 'en lo que va de la temporada',
             } : null}
           />
           {periodoTabla && metaPeriodo && (
@@ -352,8 +363,8 @@ interface FilaTabla {
   /** Fechas con que se piden los clientes del Retail al desplegar. */
   desde: string
   hasta: string
-  /** Cómo se nombra dentro de una frase: "la S10", "Noviembre". */
-  frase: string
+  /** Cómo se nombra dentro de una frase: "en la S10", "en Noviembre", "ayer". */
+  cuando: string
 }
 type TotalTabla = Omit<FilaTabla, 'clave' | 'marcada'>
 
@@ -395,7 +406,7 @@ function Tabla({ filas, total }: { filas: FilaTabla[]; total: TotalTabla | null 
                 type="button"
                 onClick={() => alternar(f.clave)}
                 aria-expanded={abierta}
-                aria-label={`${abierta ? 'Ocultar' : 'Ver'} ventas del Retail en ${f.frase}`}
+                aria-label={`${abierta ? 'Ocultar' : 'Ver'} ventas del Retail ${f.cuando}`}
                 className={`block w-full text-left transition-colors hover:bg-[var(--cc-card)] ${
                   f.marcada || abierta ? 'bg-[var(--cc-gold-soft)] hover:bg-[var(--cc-gold-soft)]' : ''
                 }`}
@@ -406,7 +417,7 @@ function Tabla({ filas, total }: { filas: FilaTabla[]; total: TotalTabla | null 
             )}
             {abierta && (
               <div className="border-b border-[var(--cc-line-soft)] px-1 pb-3 pt-2 md:px-3">
-                <ClientesDelCorte retail userId="" desde={f.desde} hasta={f.hasta} nombre={f.frase} />
+                <ClientesDelCorte retail userId="" desde={f.desde} hasta={f.hasta} cuando={f.cuando} />
               </div>
             )}
           </div>
@@ -572,7 +583,7 @@ function MetaPeriodo({ nombre, meta, ventaNeto, ventaLitros }: { nombre: string;
   )
 }
 
-function sumarRetail(cortes: (RetailCorte | null)[]): RetailCorte {
+export function sumarRetail(cortes: (RetailCorte | null)[]): RetailCorte {
   return cortes.reduce<RetailCorte>(
     (a, r) => (r
       ? { ...a, neto: a.neto + r.neto, netoPorEntregar: a.netoPorEntregar + r.netoPorEntregar, litros: a.litros + r.litros, clientesNuevos: a.clientesNuevos + r.clientesNuevos }

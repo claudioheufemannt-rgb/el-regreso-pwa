@@ -7,7 +7,9 @@ import {
   clp, litros, entero, pctTxt, pct, rangoFechas, fechaCorta, semanaTope, diasHabilesRestantes,
   nivelPorPct, nivelDeSemana, NIVEL_COLOR, NIVEL_BARRA, NIVEL_FONDO, NIVEL_LABEL,
 } from './tipos'
-import { ClientesDelCorte, nombreEnFrase } from './DetalleClientes'
+import { ClientesDelCorte, cuandoEnFrase } from './DetalleClientes'
+import SelectorDias, { type CorteDias, Flecha } from './SelectorDias'
+import { contarDias } from './dias'
 
 /**
  * Piezas visuales de Metas (tema claro). Una sola fuente para la vista del
@@ -75,13 +77,16 @@ export function EncabezadoSemana({ prefijo, fila, nivel }: { prefijo?: string; f
         <span className="text-[21px] font-bold leading-tight tracking-[-0.02em] md:text-[22px]">{prefijo ?? ''}{fila.nombre}</span>
         <span className="mt-0.5 block text-[15px] font-medium text-[var(--cc-ink-2)] md:mt-0 md:inline md:text-[16px]">
           <span className="hidden md:inline"> · </span>{rangoFechas(fila.fechaInicio, fila.fechaFin)}
-          <span className="ml-3 inline-flex items-center gap-1.5 align-middle text-[13px] font-medium text-[var(--cc-ink-2)]">
-            <span
-              className="size-2 rounded-full"
-              style={{ background: fila.estado === 'en_curso' ? 'var(--cc-gold)' : 'var(--cc-neutral)' }}
-            />
-            {fila.estado === 'en_curso' ? 'En curso' : fila.estado === 'cerrada' ? 'Cerrada' : 'Por venir'}
-          </span>
+          {/* Un día pasado no dice "Cerrada": lo pendiente todavía puede moverse al día en que se entregue. */}
+          {(fila.tipo !== 'dias' || fila.estado === 'en_curso') && (
+            <span className="ml-3 inline-flex items-center gap-1.5 align-middle text-[13px] font-medium text-[var(--cc-ink-2)]">
+              <span
+                className="size-2 rounded-full"
+                style={{ background: fila.estado === 'en_curso' ? 'var(--cc-gold)' : 'var(--cc-neutral)' }}
+              />
+              {fila.estado === 'en_curso' ? 'En curso' : fila.estado === 'cerrada' ? 'Cerrada' : 'Por venir'}
+            </span>
+          )}
         </span>
       </p>
       <ChipNivel nivel={nivel} />
@@ -98,13 +103,15 @@ export interface SemanaOpcion {
   fechaFin: string
 }
 
-/** Qué se está mirando: escala (semana / período 24→23) y cuál de ellas. */
+/** Qué se está mirando: escala (semana / período 24→23 / días) y cuál de ellas. */
 export interface Corte {
   escala: Escala
   onEscala: (e: Escala) => void
-  /** N° de semana o de período elegido en la escala actual. */
+  /** N° de semana o de período elegido en la escala actual (0 en días). */
   valor: number
   onValor: (n: number) => void
+  /** Días marcados y sus límites; manda cuando escala = 'dias'. */
+  dias: CorteDias
 }
 
 /** Opciones únicas (una por semana o período) a partir de filas de uno o varios vendedores. */
@@ -115,8 +122,8 @@ export function opcionesSemana(filas: FilaMeta[]): SemanaOpcion[] {
 }
 
 /**
- * [Semana | Mes 24→23]  ‹ Semana 3 · 19–23 oct › — el interruptor cambia la
- * escala (semanas del plan o períodos comerciales 24→23); las flechas se mueven
+ * [Semana | Mes 24→23 | Días]  ‹ Semana 3 · 19–23 oct › — el interruptor cambia la
+ * escala (en Días manda SelectorDias); las flechas se mueven
  * de a uno y un <select> nativo invisible encima del rótulo permite saltar
  * directo (en el teléfono abre la rueda del sistema). "Ir a hoy" aparece solo
  * si uno se movió.
@@ -136,7 +143,7 @@ export function SelectorSemana({
   return (
     <div className="mb-4 flex flex-wrap items-center gap-2">
       <div role="tablist" aria-label="Ver por" className="flex shrink-0 rounded-[12px] bg-[#EEEAE2] p-1">
-        {(['semana', 'periodo'] as const).map(e => (
+        {(['semana', 'periodo', 'dias'] as const).map(e => (
           <button
             key={e}
             type="button"
@@ -149,15 +156,16 @@ export function SelectorSemana({
                 : 'text-[var(--cc-ink-2)] hover:bg-white/60 hover:text-[var(--cc-ink)]'
             }`}
           >
-            {e === 'semana' ? 'Semana' : 'Mes 24→23'}
+            {e === 'semana' ? 'Semana' : e === 'periodo' ? 'Mes 24→23' : 'Días'}
           </button>
         ))}
       </div>
-      {sel && (
+      {escala === 'dias' && <SelectorDias dias={corte.dias} />}
+      {escala !== 'dias' && sel && (
         <div className="flex min-w-[240px] flex-1 items-center rounded-[12px] bg-[#EEEAE2] p-1 md:flex-none">
-          <FlechaSemana label={`${Unidad} anterior`} disabled={!prev} onClick={() => prev && onCambiar(prev.semana)}>
+          <Flecha label={`${Unidad} anterior`} disabled={!prev} onClick={() => prev && onCambiar(prev.semana)}>
             <ChevronLeft size={18} />
-          </FlechaSemana>
+          </Flecha>
           <label className="relative min-w-0 flex-1 md:w-[250px] md:flex-none">
             <span className="sr-only">Elegir {Unidad.toLowerCase()}</span>
             <select
@@ -179,12 +187,12 @@ export function SelectorSemana({
               <ChevronDown size={15} className="shrink-0 text-[var(--cc-ink-2)]" />
             </span>
           </label>
-          <FlechaSemana label={`${Unidad} siguiente`} disabled={!next} onClick={() => next && onCambiar(next.semana)}>
+          <Flecha label={`${Unidad} siguiente`} disabled={!next} onClick={() => next && onCambiar(next.semana)}>
             <ChevronRight size={18} />
-          </FlechaSemana>
+          </Flecha>
         </div>
       )}
-      {actual !== null && valor !== actual && (
+      {escala !== 'dias' && actual !== null && valor !== actual && (
         <button
           type="button"
           onClick={() => onCambiar(actual)}
@@ -194,20 +202,6 @@ export function SelectorSemana({
         </button>
       )}
     </div>
-  )
-}
-
-function FlechaSemana({ label, disabled, onClick, children }: { label: string; disabled: boolean; onClick: () => void; children: React.ReactNode }) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      disabled={disabled}
-      onClick={onClick}
-      className="flex size-[40px] shrink-0 items-center justify-center rounded-[9px] text-[var(--cc-ink)] hover:bg-white/70 disabled:opacity-30 disabled:hover:bg-transparent"
-    >
-      {children}
-    </button>
   )
 }
 
@@ -224,14 +218,26 @@ export function ResumenSemana({
   prefijo?: string; fila: FilaMeta; suma: Acumulado; hoy: string
 }) {
   const futura = fila.estado === 'futura'
-  const nivel = futura ? null : nivelPorPct(pct(suma.realNeto, suma.metaNeto))
+  const p = pct(suma.realNeto, suma.metaNeto)
+  const nivel = nivelDeSemana({ ...fila, realNeto: suma.realNeto, pctNeto: p })
   const falta = suma.metaNeto - suma.realNeto
   const fuerte = 'font-bold text-[var(--cc-ink)]'
   const mes = fila.tipo === 'periodo'
   const cerrada = mes ? 'Mes cerrado' : 'Semana cerrada'
 
   let pie: React.ReactNode
-  if (fila.estado === 'en_curso') {
+  if (fila.tipo === 'dias') {
+    const n = contarDias(fila.fechaInicio, fila.fechaFin)
+    const abierto = fila.estado === 'en_curso'
+    const deQue = n === 1 ? (abierto ? 'de hoy' : 'del día') : `de ${abierto ? 'estos' : 'esos'} ${n} días`
+    pie = (
+      <p className="mt-4 text-[14px] font-medium tabular-nums text-[var(--cc-ink-2)]">
+        {falta > 0
+          ? <>{abierto ? 'Faltan' : 'Quedaron'} <strong className={fuerte}>{clp(falta)}</strong> {abierto ? 'para' : 'bajo'} la meta {deQue}</>
+          : <>Meta {deQue} cumplida{falta < 0 && <>, superada por <strong className={fuerte}>{clp(-falta)}</strong></>}</>}
+      </p>
+    )
+  } else if (fila.estado === 'en_curso') {
     // La vista decide "en curso" con CURRENT_DATE del servidor (UTC); de noche en
     // Chile ya puede ser el día siguiente allá. Nunca contar antes del inicio.
     const dias = diasHabilesRestantes(hoy > fila.fechaInicio ? hoy : fila.fechaInicio, fila.fechaFin)
@@ -349,6 +355,8 @@ export function Indicadores({ items }: { items: Indicador[] }) {
 
 /** Indicadores estándar de una semana (o de una suma de semanas). */
 export function indicadoresDe(a: Acumulado): Indicador[] {
+  // Por día la meta de clientes nuevos es una fracción (4 por semana = 0,6 al día): se mide contra el entero.
+  const metaClientes = Math.round(a.metaClientes)
   return [
     {
       etiqueta: 'Ventas netas',
@@ -362,11 +370,11 @@ export function indicadoresDe(a: Acumulado): Indicador[] {
       : { meta: null, porcentaje: null }) },
     {
       etiqueta: 'Clientes nuevos',
-      valor: a.metaClientes > 0
-        ? <>{entero(a.realClientes)} <span className="font-semibold text-[var(--cc-ink-3)]">/ {entero(a.metaClientes)}</span></>
+      valor: metaClientes > 0
+        ? <>{entero(a.realClientes)} <span className="font-semibold text-[var(--cc-ink-3)]">/ {entero(metaClientes)}</span></>
         : entero(a.realClientes),
       meta: null,
-      porcentaje: a.metaClientes > 0 ? pct(a.realClientes, a.metaClientes) : null,
+      porcentaje: metaClientes > 0 ? pct(a.realClientes, metaClientes) : null,
     },
   ]
 }
@@ -408,24 +416,24 @@ const SEMANAS_ADELANTE = 2
 const CABECERA = 'text-[12px] font-semibold uppercase tracking-[0.04em] text-[var(--cc-ink-3)]'
 
 export function TablaSemanas({
-  semanas, abierta, onToggle,
+  semanas, abierta, hoy, onToggle,
 }: {
-  semanas: FilaMeta[]; abierta: number | null; onToggle: (semana: number) => void
+  semanas: FilaMeta[]; abierta: number | null; hoy: string; onToggle: (semana: number) => void
 }) {
   const [todas, setTodas] = useState(false)
-  const porMes = semanas[0]?.tipo === 'periodo'
-  // Los 6 meses caben siempre; solo las semanas (~30) se recortan.
-  const limite = porMes ? Infinity : Math.max(semanaTope(semanas), 1) + SEMANAS_ADELANTE
+  const tipo = semanas[0]?.tipo ?? 'semana'
+  // Los 6 meses caben siempre y los días son los que uno marcó; solo las semanas (~30) se recortan.
+  const limite = tipo !== 'semana' ? Infinity : Math.max(semanaTope(semanas), 1) + SEMANAS_ADELANTE
   const ocultas = semanas.filter(f => f.semana > limite)
   const visibles = todas ? semanas : semanas.filter(f => f.semana <= limite)
 
   return (
     <div>
       <div className={`hidden ${COLS_SEMANA} gap-x-3 lg:gap-x-4 border-b border-[var(--cc-line)] px-3 pb-2 ${CABECERA} md:grid`}>
-        <span>{porMes ? 'Mes' : 'Semana'}</span><span>Período</span><span>Ventas / Meta</span><span /><span>Avance</span><span />
+        <span>{tipo === 'periodo' ? 'Mes' : tipo === 'dias' ? 'Día' : 'Semana'}</span><span>{tipo === 'dias' ? 'Fecha' : 'Período'}</span><span>Ventas / Meta</span><span /><span>Avance</span><span />
       </div>
       {visibles.map(f => (
-        <FilaSemana key={f.id} fila={f} abierta={abierta === f.semana} onToggle={() => onToggle(f.semana)} />
+        <FilaSemana key={f.id} fila={f} hoy={hoy} abierta={abierta === f.semana} onToggle={() => onToggle(f.semana)} />
       ))}
       {ocultas.length > 0 && (
         <button
@@ -443,7 +451,7 @@ export function TablaSemanas({
   )
 }
 
-function FilaSemana({ fila, abierta, onToggle }: { fila: FilaMeta; abierta: boolean; onToggle: () => void }) {
+function FilaSemana({ fila, hoy, abierta, onToggle }: { fila: FilaMeta; hoy: string; abierta: boolean; onToggle: () => void }) {
   const futura = fila.estado === 'futura'
   const enCurso = fila.estado === 'en_curso'
   const nivel = nivelDeSemana(fila)
@@ -475,7 +483,7 @@ function FilaSemana({ fila, abierta, onToggle }: { fila: FilaMeta; abierta: bool
             )}
           </span>
         </span>
-        <span className="hidden md:block">{!futura && <BarraNivel valor={fila.pctNeto} alto={7} />}</span>
+        <span className="hidden md:block">{!futura && nivel && <BarraNivel valor={fila.pctNeto} alto={7} />}</span>
         <span className="text-right text-[14px] md:text-left">
           {futura || !nivel ? <span className="font-semibold text-[var(--cc-ink-3)]">—</span> : <PctNivel valor={fila.pctNeto} />}
         </span>
@@ -484,7 +492,7 @@ function FilaSemana({ fila, abierta, onToggle }: { fila: FilaMeta; abierta: bool
           className={`justify-self-end text-[var(--cc-ink-2)] transition-transform duration-200 ${abierta ? 'rotate-180' : ''}`}
         />
       </button>
-      {abierta && <DetalleProductos id={id} fila={fila} />}
+      {abierta && <DetalleProductos id={id} fila={fila} hoy={hoy} />}
     </div>
   )
 }
@@ -492,8 +500,10 @@ function FilaSemana({ fila, abierta, onToggle }: { fila: FilaMeta; abierta: bool
 const COLS_PRODUCTO =
   'grid-cols-[minmax(0,1fr)_60px_44px] md:grid-cols-[minmax(0,1.4fr)_80px_80px_minmax(0,1fr)_72px]'
 
-function DetalleProductos({ id, fila }: { id: string; fila: FilaMeta }) {
+function DetalleProductos({ id, fila, hoy }: { id: string; fila: FilaMeta; hoy: string }) {
   const futura = fila.estado === 'futura'
+  // Por día la meta es una fracción de la semana: sin decimal, "4,3 barriles" se leería como 4.
+  const metaTxt = fila.tipo === 'dias' ? litros : entero
   const productos = [
     { nombre: 'Cajas de kombucha', real: fila.realCajasKombucha, meta: fila.metaCajasKombucha },
     { nombre: 'Cajas de cerveza en lata', real: fila.realCajasCerveza, meta: fila.metaCajasCerveza },
@@ -530,7 +540,7 @@ function DetalleProductos({ id, fila }: { id: string; fila: FilaMeta }) {
           >
             <span className="truncate font-medium text-[var(--cc-ink)]">{p.nombre}</span>
             <span className="text-right font-semibold tabular-nums text-[var(--cc-ink)]">{futura ? '—' : p.real === 0 ? '0' : litros(p.real)}</span>
-            <span className="text-right font-medium tabular-nums text-[var(--cc-ink-2)]">{sinMeta ? '—' : entero(p.meta)}</span>
+            <span className="text-right font-medium tabular-nums text-[var(--cc-ink-2)]">{sinMeta ? '—' : metaTxt(p.meta)}</span>
             {/* Cumplimiento: debajo en móvil (fila completa), columna propia en escritorio */}
             <span className="col-span-3 flex items-center gap-3 md:col-span-1 md:pl-6">
               <span className="flex-1">{futura ? <Barra valor={0} alto={7} /> : <BarraNivel valor={cumpl} alto={7} />}</span>
@@ -548,7 +558,7 @@ function DetalleProductos({ id, fila }: { id: string; fila: FilaMeta }) {
       {!futura && (
         <div className="mt-3 border-t border-[var(--cc-line)] pt-3">
           <p className={`pb-2 ${CABECERA}`}>Clientes</p>
-          <ClientesDelCorte userId={fila.userId} desde={fila.fechaInicio} hasta={fila.fechaFin} nombre={nombreEnFrase(fila)} />
+          <ClientesDelCorte userId={fila.userId} desde={fila.fechaInicio} hasta={fila.fechaFin} cuando={cuandoEnFrase(fila, hoy)} />
         </div>
       )}
     </div>

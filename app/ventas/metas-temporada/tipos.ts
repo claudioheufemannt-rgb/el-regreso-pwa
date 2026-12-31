@@ -6,21 +6,21 @@
 export const TEMPORADA = '2026-2027'
 
 export type EstadoSemana = 'futura' | 'en_curso' | 'cerrada'
-/** Escala de la pantalla: semanas del plan o períodos comerciales 24→23. */
-export type Escala = 'semana' | 'periodo'
+/** Escala de la pantalla: semanas del plan, períodos comerciales 24→23 o los días que uno marque (dias.ts). */
+export type Escala = 'semana' | 'periodo' | 'dias'
 export type Semaforo = 'verde' | 'amarillo' | 'rojo'
 
 export interface FilaMeta {
   id: number
   tipo: Escala
-  /** "Semana 3" · "Noviembre" */
+  /** "Semana 3" · "Noviembre" · "Ayer" · "3 días" */
   nombre: string
-  /** "S3" · "Nov" */
+  /** "S3" · "Nov" · "Lun" */
   corto: string
   territorio: string
   userId: string
   vendedor: string
-  /** N° de semana, o N° de período (1 = octubre) si tipo = 'periodo'. */
+  /** N° de semana, o N° de período (1 = octubre) si tipo = 'periodo', o posición del día en lo marcado si tipo = 'dias'. */
   semana: number
   fechaInicio: string
   fechaFin: string
@@ -92,13 +92,16 @@ export function normalizarMesCanal(r: FilaVista): MesCanal {
 }
 
 /** "Diciembre 2026" */
-export const nombreMesCanal = (m: MesCanal) => `${MESES_LARGOS[Number(m.mes.slice(5, 7)) - 1]} ${m.mes.slice(0, 4)}`
+export const nombreMesCanal = (m: MesCanal) => nombreMes(m.mes)
 
 // ── Normalización ───────────────────────────────────────────────────────────
 
 export type FilaVista = Record<string, string | number | null>
 
-const num = (v: string | number | null | undefined) => Number(v ?? 0) || 0
+export const num = (v: string | number | null | undefined) => Number(v ?? 0) || 0
+
+/** Un canal no tiene usuario: su id sale del territorio. */
+export const userIdDe = (r: FilaVista) => (r.user_id ? String(r.user_id) : `${PREFIJO_CANAL}${r.territorio}`)
 
 /** Fila cruda de plan_metas_avance → FilaMeta (numeric de Postgres puede llegar como string). */
 export function normalizarFila(r: FilaVista): FilaMeta {
@@ -108,7 +111,7 @@ export function normalizarFila(r: FilaVista): FilaMeta {
     nombre: `Semana ${num(r.semana)}`,
     corto: `S${num(r.semana)}`,
     territorio: String(r.territorio ?? ''),
-    userId: r.user_id ? String(r.user_id) : `${PREFIJO_CANAL}${r.territorio}`,
+    userId: userIdDe(r),
     vendedor: String(r.vendedor ?? ''),
     semana: num(r.semana),
     fechaInicio: String(r.fecha_inicio),
@@ -161,7 +164,7 @@ export function normalizarPeriodo(r: FilaVista): FilaMeta {
  */
 export interface RetailCorte {
   tipo: Escala
-  /** N° de semana o de período, igual que FilaMeta.semana. */
+  /** N° de semana, de período o posición del día, igual que FilaMeta.semana. */
   n: number
   fechaInicio: string
   fechaFin: string
@@ -202,8 +205,12 @@ function partes(iso: string) {
   return { y, m, d }
 }
 
-/** "12–18 oct" · "27 oct – 2 nov" */
+/** "Diciembre 2026", a partir de 'YYYY-MM'. */
+export const nombreMes = (mes: string) => `${MESES_LARGOS[Number(mes.slice(5, 7)) - 1]} ${mes.slice(0, 4)}`
+
+/** "12–18 oct" · "27 oct – 2 nov" · un solo día: "29 dic" */
 export function rangoFechas(inicio: string, fin: string) {
+  if (inicio === fin) return fechaCorta(inicio)
   const a = partes(inicio)
   const b = partes(fin)
   if (a.m === b.m) return `${a.d}–${b.d} ${MESES[b.m - 1]}`
@@ -398,5 +405,9 @@ export const NIVEL_LABEL: Record<Nivel, string> = {
 
 export const colorPorPct = (p: number) => NIVEL_COLOR[nivelPorPct(p)]
 
-/** Semana futura = sin nivel (todavía no hay nada que medir). */
-export const nivelDeSemana = (f: FilaMeta): Nivel | null => (f.estado === 'futura' ? null : nivelPorPct(f.pctNeto))
+/** Sábado o domingo suelto sin venta: no se trabaja, así que no se marca en rojo. */
+const diaLibre = (f: FilaMeta) =>
+  f.tipo === 'dias' && f.fechaInicio === f.fechaFin && f.realNeto === 0 && [0, 6].includes(new Date(`${f.fechaInicio}T00:00:00Z`).getUTCDay())
+
+/** Semana futura (o fin de semana sin venta) = sin nivel: no hay nada que medir. */
+export const nivelDeSemana = (f: FilaMeta): Nivel | null => (f.estado === 'futura' || diaLibre(f) ? null : nivelPorPct(f.pctNeto))

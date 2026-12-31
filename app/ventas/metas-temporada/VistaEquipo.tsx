@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react'
 import { ArrowDown, ArrowUp, ChevronDown, Download } from 'lucide-react'
 import {
-  type FilaMeta, type Acumulado, type RetailCorte,
+  type FilaMeta, type Acumulado, type Escala, type RetailCorte,
   clp, entero, pctTxt, pct, esCanal,
   semanaEnCurso, semanaTope, acumular, acumuladoPeriodo, periodoDeSemana, periodoElegido, fechaCorta,
   nivelPorPct, nivelDeSemana, NIVEL_COLOR, NIVEL_BARRA, NIVEL_LABEL,
@@ -14,8 +14,8 @@ import {
   FranjaAcumulado, PieTemporada, Titulo, TablaSemanas,
 } from './ui'
 import { etiquetaVendedor, nombreCorto } from '@/lib/types'
-import DetalleClientes, { nombreEnFrase } from './DetalleClientes'
-import AporteRetail, { ResumenConRetail } from './AporteRetail'
+import DetalleClientes, { cuandoEnFrase } from './DetalleClientes'
+import AporteRetail, { ResumenConRetail, sumarRetail } from './AporteRetail'
 
 export interface VendedorPlan {
   userId: string
@@ -24,12 +24,20 @@ export interface VendedorPlan {
   filas: FilaMeta[]
   /** Las mismas metas por período comercial 24→23 (plan_metas_periodo_avance). */
   periodos: FilaMeta[]
+  /** Los días marcados, uno por uno (dias.ts), y esos mismos días sumados. */
+  dias: FilaMeta[]
+  seleccion: FilaMeta | null
 }
 
+const filasDe = (v: VendedorPlan, escala: Escala) => (escala === 'dias' ? v.dias : escala === 'periodo' ? v.periodos : v.filas)
+
+/** Con más días que esto la matriz no se lee en el teléfono. */
+const MAX_DIAS_MATRIZ = 31
+
 interface FilaRanking extends VendedorPlan {
-  /** Semanas o períodos, según la escala elegida. */
+  /** Semanas, períodos o días, según la escala elegida. */
   enEscala: FilaMeta[]
-  /** Fila de la semana/período elegido en el selector (no necesariamente el en curso). */
+  /** Fila de lo elegido en el selector: semana, período o la suma de los días marcados. */
   actual: FilaMeta | null
   /** Fila del período 24→23 que se mide (venta del período y meta del mes completo). */
   periodo: FilaMeta | null
@@ -56,27 +64,31 @@ const posZona = (vendedor: string) => {
 const subtitulo = (r: VendedorPlan) => (esCanal(r.userId) ? 'Canal · tienda web' : r.territorio)
 
 export default function VistaEquipo({
-  vendedores, retail, hoy, corte, onElegir,
+  vendedores, retail, retailDias, hoy, corte, onElegir,
 }: {
   vendedores: VendedorPlan[]
   /** Sólo llega con datos para admins (vacío = no se muestra el bloque). */
   retail: RetailCorte[]
+  /** El Retail de los días marcados; vacío si no es admin. */
+  retailDias: RetailCorte[]
   hoy: string; corte: Corte; onElegir: (userId: string) => void
 }) {
   const { escala, valor: semana } = corte
+  const porDias = escala === 'dias'
   // Acumulado y pie siempre desde las semanas; selector, ranking y matriz en la escala elegida.
   const todas = vendedores.flatMap(v => v.filas)
   const tope = semanaTope(todas)
-  const todasEscala = escala === 'periodo' ? vendedores.flatMap(v => v.periodos) : todas
+  const todasEscala = vendedores.flatMap(v => filasDe(v, escala))
   const enCurso = semanaEnCurso(todasEscala)
   const opciones = opcionesSemana(todasEscala)
   // Fila de referencia (fechas y estado) de lo elegido: son iguales para los cuatro.
-  const semanaRef = todasEscala.find(f => f.semana === semana) ?? null
+  const semanaRef = (porDias ? vendedores[0]?.seleccion : todasEscala.find(f => f.semana === semana)) ?? null
+  const retailEscala = porDias ? retailDias : retail.filter(r => r.tipo === escala)
 
   const ranking: FilaRanking[] = useMemo(
     () => vendedores.map(v => {
-      const enEscala = escala === 'periodo' ? v.periodos : v.filas
-      const actual = enEscala.find(f => f.semana === semana) ?? null
+      const enEscala = filasDe(v, escala)
+      const actual = (escala === 'dias' ? v.seleccion : enEscala.find(f => f.semana === semana)) ?? null
       const periodo = periodoMedido(v, actual, hoy)
       const acumPeriodo = periodo && periodo.estado !== 'futura'
         ? { ...acumuladoPeriodo(periodo, v.filas, hoy), nombre: periodo.nombre }
@@ -119,11 +131,11 @@ export default function VistaEquipo({
         {/* Nivel del equipo: mismos cortes (<50 / 50–80 / ≥80) sobre la suma de lo elegido. */}
         {semanaRef && <ResumenSemana prefijo="Equipo · " fila={semanaRef} suma={semanaEquipo} hoy={hoy} />}
         {/* Mismo resumen con el Retail sumado y, debajo, lo que pone el Retail (sólo gerencia). */}
-        {semanaRef && retail.length > 0 && (
+        {semanaRef && retailEscala.length > 0 && (
           <ResumenConRetail
             fila={semanaRef}
             equipo={semanaEquipo}
-            rt={retail.find(r => r.tipo === escala && r.n === semana) ?? null}
+            rt={porDias ? sumarRetail(retailDias) : retailEscala.find(r => r.n === semana) ?? null}
             hoy={hoy}
           />
         )}
@@ -134,7 +146,7 @@ export default function VistaEquipo({
           extra={
             <div className="flex flex-wrap items-center gap-1">
               <BotonOrden activo={orden === 'zona'} desc={desc} sinFlecha onClick={() => cambiarOrden('zona')}>Zona</BotonOrden>
-              <BotonOrden activo={orden === 'semana'} desc={desc} onClick={() => cambiarOrden('semana')}>{escala === 'periodo' ? '% mes' : '% semana'}</BotonOrden>
+              <BotonOrden activo={orden === 'semana'} desc={desc} onClick={() => cambiarOrden('semana')}>{porDias ? '% días' : escala === 'periodo' ? '% mes' : '% semana'}</BotonOrden>
               <BotonOrden activo={orden === 'acumulado'} desc={desc} onClick={() => cambiarOrden('acumulado')}>% acumulado</BotonOrden>
               <button
                 type="button"
@@ -148,31 +160,40 @@ export default function VistaEquipo({
         >
           Ranking por región y canal
         </Titulo>
-        <TablaRanking ranking={ordenado} nombre={semanaRef?.nombre ?? ''} />
+        <TablaRanking ranking={ordenado} nombre={semanaRef?.nombre ?? ''} hoy={hoy} />
       </section>
 
       {/* Colchón Retail (sólo gerencia) va bajo el ranking: primero los vendedores, después el colchón. */}
-      {retail.length > 0 && (
+      {retailEscala.length > 0 && (
         <AporteRetail
-          retail={retail.filter(r => r.tipo === escala)}
+          // Al marcar otros días se parte con la tabla cerrada.
+          key={porDias ? semanaRef?.corto : escala}
+          retail={retailEscala}
           equipo={todasEscala}
           escala={escala}
           elegido={semana}
           nombre={semanaRef?.nombre ?? ''}
+          seleccion={porDias ? semanaRef : null}
+          hoy={hoy}
         />
       )}
 
-      <MatrizSemaforos
-        ranking={ordenado}
-        semanaActual={enCurso?.semana ?? null}
-        semanaElegida={semana}
-        porMes={escala === 'periodo'}
-        onSemana={s => {
-          corte.onValor(s)
-          document.getElementById('resumen-semana')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-        }}
-        onElegir={onElegir}
-      />
+      {/* En días sólo tiene sentido comparando varios; tocar uno lo deja como día elegido. */}
+      {(!porDias || (opciones.length > 1 && opciones.length <= MAX_DIAS_MATRIZ)) && (
+        <MatrizSemaforos
+          ranking={ordenado}
+          semanaActual={enCurso?.semana ?? null}
+          semanaElegida={semana}
+          escala={escala}
+          onSemana={s => {
+            const dia = porDias ? opciones.find(o => o.semana === s) : null
+            if (dia) corte.dias.onRango({ desde: dia.fechaInicio, hasta: dia.fechaFin })
+            else corte.onValor(s)
+            document.getElementById('resumen-semana')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+          }}
+          onElegir={onElegir}
+        />
+      )}
 
       <FranjaAcumulado a={acumPeriodoEquipo} periodo={periodoRef} quien="del equipo" />
       <PieTemporada metaNeto={total.metaNeto} metaLitros={total.metaLitros} realNeto={acumEquipo.realNeto} />
@@ -205,7 +226,7 @@ function BotonOrden({ activo, desc, sinFlecha, onClick, children }: { activo: bo
 const COLS_RANKING =
   'lg:grid-cols-[24px_minmax(0,1.2fr)_minmax(0,1.2fr)_minmax(0,0.8fr)_72px_minmax(0,1.1fr)_64px_20px]'
 
-function TablaRanking({ ranking, nombre }: { ranking: FilaRanking[]; nombre: string }) {
+function TablaRanking({ ranking, nombre, hoy }: { ranking: FilaRanking[]; nombre: string; hoy: string }) {
   // Tocar una región abre a quién le vendió (y el cliente nuevo); "Ver metas de…" despliega sus metas ahí mismo.
   const [abierto, setAbierto] = useState<string | null>(null)
   const ref = ranking.find(r => r.acumPeriodo)?.acumPeriodo
@@ -251,7 +272,7 @@ function TablaRanking({ ranking, nombre }: { ranking: FilaRanking[]; nombre: str
                 </span>
                 {a && !futura && <PorEntregar monto={a.realNetoPorEntregar} className="text-[12px]" />}
               </span>
-              <span className="block">{a && !futura && <BarraNivel valor={a.pctNeto} alto={7} />}</span>
+              <span className="block">{a && nivel && <BarraNivel valor={a.pctNeto} alto={7} />}</span>
             </span>
 
             <span className="hidden flex-col items-start gap-0.5 lg:flex">
@@ -261,7 +282,7 @@ function TablaRanking({ ranking, nombre }: { ranking: FilaRanking[]; nombre: str
                 title={nivel ? NIVEL_LABEL[nivel] : undefined}
               >
                 <span className="size-2.5 rounded-full" style={{ background: nivel ? NIVEL_BARRA[nivel] : 'var(--cc-neutral)' }} />
-                {a && !futura ? pctTxt(a.pctNeto) : '—'}
+                {a && nivel ? pctTxt(a.pctNeto) : '—'}
               </span>
             </span>
 
@@ -283,7 +304,7 @@ function TablaRanking({ ranking, nombre }: { ranking: FilaRanking[]; nombre: str
               ) : futura ? (
                 <span className="font-medium text-[var(--cc-ink-2)]">meta {entero(a.metaClientes)}</span>
               ) : (
-                <>{entero(a.realClientes)}<span className="font-medium text-[var(--cc-ink-2)]">/{entero(a.metaClientes)}</span></>
+                <>{entero(a.realClientes)}<span className="font-medium text-[var(--cc-ink-2)]">{deMetaClientes(a)}</span></>
               )}
             </span>
             <ChevronDown
@@ -296,9 +317,9 @@ function TablaRanking({ ranking, nombre }: { ranking: FilaRanking[]; nombre: str
               userId={r.userId}
               desde={a.fechaInicio}
               hasta={a.fechaFin}
-              nombre={nombreEnFrase(a)}
+              cuando={cuandoEnFrase(a, hoy)}
               etiqueta={etiquetaVendedor(r.vendedor)}
-              metas={<MetasVendedor r={r} />}
+              metas={<MetasVendedor key={a.tipo === 'dias' ? a.corto : 'plan'} r={r} hoy={hoy} />}
             />
           )}
           </div>
@@ -341,7 +362,7 @@ function FilaRankingMovil({ r, pos, abierta }: { r: FilaRanking; pos: number; ab
               {a && !esCanal(r.userId) && (
                 <> · <span className="whitespace-nowrap">{futura
                   ? <>meta {entero(a.metaClientes)} nuevos</>
-                  : <><strong className={fuerte}>{entero(a.realClientes)}</strong>/{entero(a.metaClientes)} nuevos</>}</span></>
+                  : <><strong className={fuerte}>{entero(a.realClientes)}</strong>{deMetaClientes(a)} nuevos</>}</span></>
               )}
             </span>
           </span>
@@ -352,13 +373,13 @@ function FilaRankingMovil({ r, pos, abierta }: { r: FilaRanking; pos: number; ab
               title={nivel ? NIVEL_LABEL[nivel] : undefined}
             >
               <span className="size-2.5 rounded-full" style={{ background: nivel ? NIVEL_BARRA[nivel] : 'var(--cc-neutral)' }} />
-              {a && !futura ? pctTxt(a.pctNeto) : '—'}
+              {a && nivel ? pctTxt(a.pctNeto) : '—'}
             </span>
             <ChevronDown size={17} className={`text-[var(--cc-ink-2)] transition-transform ${abierta ? 'rotate-180' : ''}`} />
           </span>
         </span>
 
-        {a && !futura && <BarraNivel valor={a.pctNeto} alto={6} />}
+        {a && nivel && <BarraNivel valor={a.pctNeto} alto={6} />}
 
         <span className="text-[14px] font-medium tabular-nums text-[var(--cc-ink-2)]">
           {!a ? '—' : futura ? (
@@ -391,20 +412,26 @@ function FilaRankingMovil({ r, pos, abierta }: { r: FilaRanking; pos: number; ab
 }
 
 /** Lo central de la vista del vendedor (semanas/meses + acumulado), para desplegarlo dentro del ranking. */
-function MetasVendedor({ r }: { r: FilaRanking }) {
+function MetasVendedor({ r, hoy }: { r: FilaRanking; hoy: string }) {
   const semanas = [...r.enEscala].sort((a, b) => a.semana - b.semana)
-  const [abierta, setAbierta] = useState<number | null>(r.actual?.semana ?? null)
-  const porMes = semanas[0]?.tipo === 'periodo'
+  // Días: se abre sólo si se marcó uno (la suma no es una fila de la tabla).
+  const [abierta, setAbierta] = useState<number | null>(
+    r.actual?.tipo === 'dias' ? (semanas.length === 1 ? semanas[0].semana : null) : r.actual?.semana ?? null,
+  )
+  const tipo = semanas[0]?.tipo
   return (
     <div className="flex flex-col">
-      <p className="pb-2 text-[13px] font-bold text-[var(--cc-ink)]">{porMes ? 'Meses de la temporada (24→23)' : 'Semanas de la temporada'}</p>
-      <TablaSemanas semanas={semanas} abierta={abierta} onToggle={n => setAbierta(abierta === n ? null : n)} />
+      <p className="pb-2 text-[13px] font-bold text-[var(--cc-ink)]">{tipo === 'dias' ? 'Día a día' : tipo === 'periodo' ? 'Meses de la temporada (24→23)' : 'Semanas de la temporada'}</p>
+      <TablaSemanas semanas={semanas} abierta={abierta} hoy={hoy} onToggle={n => setAbierta(abierta === n ? null : n)} />
       <div className="mt-4">
         <FranjaAcumulado a={acumular(r.periodo ? [r.periodo] : [])} periodo={r.periodo} />
       </div>
     </div>
   )
 }
+
+/** "/4" junto a los clientes nuevos; nada si la meta de esos días no llega a uno. */
+const deMetaClientes = (a: FilaMeta) => (a.tipo === 'dias' && Math.round(a.metaClientes) === 0 ? '' : `/${entero(a.metaClientes)}`)
 
 // ── Matriz de semáforos ──────────────────────────────────────────────────────
 
@@ -413,15 +440,19 @@ function MetasVendedor({ r }: { r: FilaRanking }) {
 const MARCAS = new Set([1, 5, 10, 15, 20, 25, 30])
 
 function MatrizSemaforos({
-  ranking, semanaActual, semanaElegida, porMes, onSemana, onElegir,
+  ranking, semanaActual, semanaElegida, escala, onSemana, onElegir,
 }: {
-  ranking: FilaRanking[]; semanaActual: number | null; semanaElegida: number; porMes: boolean
+  ranking: FilaRanking[]; semanaActual: number | null; semanaElegida: number; escala: Escala
   onSemana: (semana: number) => void; onElegir: (userId: string) => void
 }) {
   const marcada = (s: number) => s === semanaActual || s === semanaElegida
   const cerca = (s: number) => [semanaActual, semanaElegida].some(m => m !== null && Math.abs(s - m) <= 2)
   const numSemanas = Math.max(1, ...ranking.flatMap(r => r.enEscala.map(f => f.semana)))
-  const cortos = new Map(ranking.flatMap(r => r.enEscala.map(f => [f.semana, f.corto] as const)))
+  const porDias = escala === 'dias'
+  // En días el encabezado es el número del día ("29") y se saltan algunos si son muchos.
+  const cortos = new Map(ranking.flatMap(r => r.enEscala.map(f => [f.semana, porDias ? String(Number(f.fechaInicio.slice(8))) : f.corto] as const)))
+  const conRotulo = (s: number) =>
+    escala === 'periodo' || (porDias ? numSemanas <= 14 || s % 5 === 1 : marcada(s) || (MARCAS.has(s) && !cerca(s)))
   const semanas = Array.from({ length: numSemanas }, (_, i) => i + 1)
   const columnas = `minmax(64px, 140px) repeat(${numSemanas}, minmax(0, 1fr))`
 
@@ -437,12 +468,12 @@ function MatrizSemaforos({
               </span>
             ))}
             <span className="inline-flex items-center gap-1.5">
-              <span className="size-3 rounded-[3px] bg-[var(--cc-neutral-soft)]" /> Futura
+              <span className="size-3 rounded-[3px] bg-[var(--cc-neutral-soft)]" /> {porDias ? 'Fin de semana sin venta' : 'Futura'}
             </span>
           </div>
         }
       >
-        {porMes ? 'Semáforo por mes (24→23)' : 'Semáforo por semana'}
+        {porDias ? 'Semáforo por día' : escala === 'periodo' ? 'Semáforo por mes (24→23)' : 'Semáforo por semana'}
       </Titulo>
 
       <div className="grid items-center gap-[2px] md:gap-[3px]" style={{ gridTemplateColumns: columnas }}>
@@ -459,7 +490,7 @@ function MatrizSemaforos({
               fontWeight: marcada(s) ? 800 : 500,
             }}
           >
-            {porMes ? cortos.get(s) ?? s : marcada(s) || (MARCAS.has(s) && !cerca(s)) ? s : ''}
+            {!conRotulo(s) ? '' : escala === 'semana' ? s : cortos.get(s) ?? s}
           </button>
         ))}
 
@@ -475,8 +506,8 @@ function MatrizSemaforos({
                     key={s}
                     type="button"
                     onClick={() => onSemana(s)}
-                    title={f ? `${f.corto} · ${nivel ? `${pctTxt(f.pctNeto)} · ${NIVEL_LABEL[nivel]}` : 'futura'}` : `${s} · sin meta`}
-                    aria-label={`Ver ${f?.corto ?? s}`}
+                    title={f ? `${porDias ? fechaCorta(f.fechaInicio) : f.corto} · ${nivel ? `${pctTxt(f.pctNeto)} · ${NIVEL_LABEL[nivel]}` : porDias ? 'sin venta' : 'futura'}` : `${s} · sin meta`}
+                    aria-label={`Ver ${f ? (porDias ? fechaCorta(f.fechaInicio) : f.corto) : s}`}
                     className="h-5 rounded-[3px] md:h-6"
                     style={{
                       background: nivel ? NIVEL_BARRA[nivel] : 'var(--cc-neutral-soft)',
@@ -516,7 +547,7 @@ function exportarCsv(ranking: FilaRanking[]) {
   // Separador ';' y coma decimal: es lo que abre bien un Excel en es-CL.
   const dec = (n: number) => (Math.round(n * 10) / 10).toString().replace('.', ',')
   const encabezado = [
-    'Territorio', 'Vendedor', 'Semana / mes', 'Desde', 'Hasta',
+    'Territorio', 'Vendedor', 'Semana / mes / días', 'Desde', 'Hasta',
     'Meta neto', 'Real neto', 'Por entregar neto', '% neto', 'Meta litros', 'Real litros', '% litros',
     'Meta clientes nuevos', 'Real clientes nuevos', 'Nivel',
     'Acum período', 'Acum hasta', 'Acum meta neto a la fecha', 'Acum real neto', 'Acum % neto',
@@ -527,7 +558,7 @@ function exportarCsv(ranking: FilaRanking[]) {
       r.territorio, etiquetaVendedor(r.vendedor), a ? a.nombre : '', a?.fechaInicio ?? '', a?.fechaFin ?? '',
       a ? Math.round(a.metaNeto) : '', a ? Math.round(a.realNeto) : '', a ? Math.round(a.realNetoPorEntregar) : '', a ? dec(a.pctNeto) : '',
       a ? dec(a.metaLitros) : '', a ? dec(a.realLitros) : '', a ? dec(a.pctLitros) : '',
-      a?.metaClientes ?? '', a?.realClientes ?? '', a && a.estado !== 'futura' ? NIVEL_LABEL[nivelPorPct(a.pctNeto)] : '',
+      a ? dec(a.metaClientes) : '', a?.realClientes ?? '', a && a.estado !== 'futura' ? NIVEL_LABEL[nivelPorPct(a.pctNeto)] : '',
       ...(r.acumPeriodo
         ? [r.acumPeriodo.nombre, r.acumPeriodo.corte, Math.round(r.acumPeriodo.metaNeto), Math.round(r.acumPeriodo.realNeto), dec(pct(r.acumPeriodo.realNeto, r.acumPeriodo.metaNeto))]
         : ['', '', '', '', '']),

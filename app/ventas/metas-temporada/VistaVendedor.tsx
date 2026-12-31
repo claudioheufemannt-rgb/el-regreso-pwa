@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { AlertTriangle, Target } from 'lucide-react'
 import {
-  type FilaMeta, type Escala,
+  type FilaMeta,
   semanaEnCurso, semanaInicial, acumuladoTemporada, acumular, dosRojasSeguidas, periodoElegido,
 } from './tipos'
 import {
@@ -16,31 +16,36 @@ import {
  * Pantalla de metas de UN vendedor. La usa el vendedor (sus filas vienen ya
  * acotadas por RLS) y el admin al elegir a alguien en el selector — así el
  * admin ve exactamente lo mismo que esa persona.
- * `filas` = semanas del plan; `periodos` = las mismas metas por período 24→23.
+ * `filas` = semanas del plan; `periodos` = las mismas metas por período 24→23;
+ * `dias` = los días marcados, uno por uno, y `seleccion` = esos días sumados.
  * Acumulado, pie y alerta de semanas rojas salen siempre de las semanas.
  */
 export default function VistaVendedor({
-  filas, periodos, hoy, corte,
+  filas, periodos, dias, seleccion, hoy, corte,
 }: {
-  filas: FilaMeta[]; periodos: FilaMeta[]; hoy: string; corte: Corte
+  filas: FilaMeta[]; periodos: FilaMeta[]; dias: FilaMeta[]; seleccion: FilaMeta | null; hoy: string; corte: Corte
 }) {
   const semanas = [...filas].sort((a, b) => a.semana - b.semana)
   const porMes = corte.escala === 'periodo'
-  const enEscala = porMes ? [...periodos].sort((a, b) => a.semana - b.semana) : semanas
+  const porDias = corte.escala === 'dias'
+  const enEscala = porDias ? dias : porMes ? [...periodos].sort((a, b) => a.semana - b.semana) : semanas
   const actual = semanaEnCurso(enEscala)
-  const [abierta, setAbierta] = useState<{ escala: Escala; n: number } | null>(() => {
+  // Qué fila está desplegada, por escala (y por días marcados: al marcar otros se parte de nuevo).
+  const vista = porDias ? `${corte.dias.rango.desde}|${corte.dias.rango.hasta}` : corte.escala
+  const [abierta, setAbierta] = useState<{ vista: string; n: number | null } | null>(() => {
     const s = semanaEnCurso(semanas)
-    return s ? { escala: 'semana', n: s.semana } : null
+    return s ? { vista: 'semana', n: s.semana } : null
   })
 
   if (semanas.length === 0) return <SinMetas />
 
-  const elegida = enEscala.find(f => f.semana === corte.valor) ?? enEscala.find(f => f.semana === semanaInicial(enEscala)) ?? null
+  const elegida = porDias ? seleccion : enEscala.find(f => f.semana === corte.valor) ?? enEscala.find(f => f.semana === semanaInicial(enEscala)) ?? null
   const total = acumular(semanas)
   const acumulado = acumuladoTemporada(semanas)
   // Franja: período 24→23 de lo elegido (venta del período / meta del mes completo).
   const periodo = periodoElegido(periodos, elegida, hoy)
-  const abiertaAqui = abierta?.escala === corte.escala ? abierta.n : null
+  // Un solo día marcado se muestra ya desplegado: qué vendió y a quién.
+  const abiertaAqui = abierta?.vista === vista ? abierta.n : porDias && dias.length === 1 ? dias[0].semana : null
 
   return (
     <div className="flex flex-col">
@@ -52,11 +57,12 @@ export default function VistaVendedor({
       </section>
 
       <section className="border-t border-[var(--cc-line)] pb-5 pt-5">
-        <Titulo>{porMes ? 'Meses de la temporada (24→23)' : 'Semanas de la temporada'}</Titulo>
+        <Titulo>{porDias ? (dias.length === 1 ? 'Detalle del día' : 'Día a día') : porMes ? 'Meses de la temporada (24→23)' : 'Semanas de la temporada'}</Titulo>
         <TablaSemanas
           semanas={enEscala}
           abierta={abiertaAqui}
-          onToggle={n => setAbierta(abiertaAqui === n ? null : { escala: corte.escala, n })}
+          hoy={hoy}
+          onToggle={n => setAbierta({ vista, n: abiertaAqui === n ? null : n })}
         />
       </section>
 
